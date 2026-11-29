@@ -44,7 +44,7 @@ function renderModal() {
   const h = {
     msg: () => P.modalMsg(M.title, M.body), doc: () => P.modalDoc(M.doc), inbox: () => P.modalInbox(S), settings: () => P.modalSettings(S, soundOn(), !!S && UI.mode !== 'title' && UI.mode !== 'identity'),
     pick: () => P.modalProgramPick(S), prop: () => P.modalProposal(S, M.id), txn: () => P.modalTxn(S, M.id), loan: () => P.modalLoan(S, UI.loan), loand: () => P.modalLoanDetail(S, M.id),
-    gadai: () => P.modalGadai(S), bansos: () => P.modalBansos(S), tugas: () => P.modalTugas(S, M.who),
+    svpick: () => P.modalSvPick(S, M.id, M.kind, UI.kros), gadai: () => P.modalGadai(S), bansos: () => P.modalBansos(S), tugas: () => P.modalTugas(S, M.who),
   }[M.type];
   m.hidden = false; m.innerHTML = h();
 }
@@ -84,10 +84,27 @@ function typeText(full, done) {
   UI.timer = setInterval(() => { i += 2; if (el) el.textContent = full.slice(0, i); if (i >= full.length) UI.finish(); }, 20);
 }
 
+// ---- lompatan waktu (layar hitam) ----
+const JAM = [8, 10, 13, 16, 19.5];
+function skipText(from, to) {
+  if (from == null) return UI.newDay ? (to === 0 ? 'Keesokan paginya' : 'Keesokan harinya') : null;
+  if (to <= from) return null;
+  const dh = JAM[to] - JAM[from];
+  if (dh % 1 !== 0 || Math.random() < 0.3) return to === 4 ? 'Malam harinya' : 'Beberapa jam kemudian';
+  return `${dh} jam kemudian`;
+}
+export function timeSkip(text, cb) {
+  const el = $('skip'); if (!text) { cb(); return; }
+  el.querySelector('span').textContent = text; el.classList.add('on'); UI.busy = true; clearTimeout(timeSkip.t);
+  let done = false; const fin = () => { if (done) return; done = true; UI.busy = false; el.removeEventListener('click', fin); cb(); setTimeout(() => el.classList.remove('on'), 80); };
+  el.addEventListener('click', fin); timeSkip.t = setTimeout(fin, 1700);
+}
 function startNext() {
   const enc = E.nextEncounter(S);
   if (!enc) { UI.mode = 'game'; UI.tab = 'beranda'; render(); return; }
-  UI.mode = 'scene'; UI.scene = { i: 0, stage: 'dialog' }; sfx(S.cur.phase === 0 ? 'door' : 'paper'); E.save(S); render();
+  const ph = S.cur.phase; const txt = skipText(UI.lastPhase, ph); const first = UI.newDay; UI.lastPhase = ph; UI.newDay = false;
+  const go = () => { UI.mode = 'scene'; UI.scene = { i: 0, stage: 'dialog' }; sfx(ph === 0 ? 'door' : 'paper'); E.save(S); render(); };
+  if (txt && !(first && S.day === 0)) timeSkip(txt, go); else go();
 }
 function afterScene(ctx) {
   if (S.over) { UI.mode = 'over'; UI.preview = false; sfx('bad'); render(); return; }
@@ -107,9 +124,11 @@ const refresh = () => render();
 const note = (r) => { toast(r.msg); sfx(r.ok ? 'good' : 'bad'); refresh(); };
 const prop = (id) => S.proposals.find((p) => p.id === +id);
 
+// aktivitas dengan layar hitam "Setelah ..." (hanya bila waktu luang cukup)
+const act = (txt, fn) => { if (S.ap < 1) { fn(); return; } timeSkip(txt, fn); };
 const ACT = {
   nop: () => {},
-  continue: () => { S = E.load(); UI.mode = S.cur ? 'scene' : 'game'; UI.tab = 'beranda'; UI.scene = { i: 0, stage: 'dialog' }; render(); },
+  continue: () => { S = E.load(); UI.lastPhase = null; UI.newDay = false; UI.mode = S.cur ? 'scene' : 'game'; UI.tab = 'beranda'; UI.scene = { i: 0, stage: 'dialog' }; render(); },
   newgame: () => { closeModal(); UI.mode = 'identity'; render(); },
   totitle: () => { closeModal(); if (S) E.save(S); UI.mode = 'title'; render(); },
   startgame: () => {
@@ -123,8 +142,9 @@ const ACT = {
   'sub-keu': (el) => { UI.sub.keuangan = el.dataset.v; render(); },
   next: () => { if (UI.mode !== 'scene' && S.cur) { UI.mode = 'scene'; UI.scene = { i: 0, stage: 'dialog' }; render(); } else startNext(); },
   endday: endDay,
-  nextday: () => { UI.mode = 'game'; UI.tab = 'beranda'; sfx('tap'); render(); const m = S.inbox[0]; if (m && m.day === S.day && m.title === 'Laporan bulanan') toast(m.text, 4200); },
+  nextday: () => { timeSkip('Keesokan paginya', () => { UI.mode = 'game'; UI.tab = 'beranda'; UI.lastPhase = 0; UI.newDay = false; render(); }); const m = S.inbox[0]; if (m && m.day === S.day && m.title === 'Laporan bulanan') setTimeout(() => toast(m.text, 4200), 2200); },
   dlg: () => {
+    if (UI.busy || !S.cur) return;
     if (UI.typing) { UI.finish(); return; }
     const sc = UI.scene, enc = E.getEnc(S);
     if (sc.stage === 'dialog' && sc.i < enc.lines.length - 1) { sc.i++; sfx('tap'); renderScene(); }
@@ -154,10 +174,10 @@ const ACT = {
   prop: (el) => modal('prop', { id: +el.dataset.id }),
   newprop: () => modal('pick'),
   mkprop: (el) => { E.createProposal(S, el.dataset.id); sfx('paper'); closeModal(); render(); },
-  'pr-submit': (el) => { E.submitProposal(S, +el.dataset.id); sfx('stamp'); toast('Proposal diajukan.'); render(); },
+  'pr-submit': (el) => { if (!prop(el.dataset.id).verified) toast('Belum diverifikasi: camat bisa menolak atau meminta revisi.', 3500); E.submitProposal(S, +el.dataset.id); sfx('stamp'); toast('Proposal diajukan.'); render(); },
   'pr-revise': (el) => { E.reviseProposal(S, +el.dataset.id); sfx('stamp'); toast('RAB direvisi dan diajukan ulang.'); render(); },
   'pr-start': (el) => { const r = E.startProgram(S, +el.dataset.id); note(r); },
-  'pr-lpj': (el) => { E.makeLPJ(S, +el.dataset.id); sfx('stamp'); toast('Laporan realisasi disusun.'); render(); },
+  'pr-lpj': (el) => { const r = E.makeLPJ(S, +el.dataset.id); sfx('stamp'); toast(r.msg, 4000); render(); },
   // keuangan
   txn: (el) => modal('txn', { id: +el.dataset.id }),
   'txn-bukti': (el) => { const t = S.desa.txns.find((x) => x.id === +el.dataset.id); if (Math.random() < 0.4) { t.status = 'Menunggu'; t.bukti = true; toast('Bu Ratna menemukan bukti pendukung.'); } else { S.rel.ratna -= 2; toast('Bukti tidak ditemukan. Transaksi tetap bermasalah.'); } render(); },
@@ -173,6 +193,22 @@ const ACT = {
   gadai: () => modal('gadai'),
   'gd-go': (el) => { note(E.gadaiAsset(S, el.dataset.id)); sfx('coin'); renderModal(); },
   'gd-tebus': (el) => { note(E.tebusAsset(S, el.dataset.id)); renderModal(); },
+  // waktu luang, verifikasi, rapat
+  giat: () => { UI.mode = 'game'; UI.tab = 'desa'; UI.sub.desa = 'giat'; closeModal(); render(); },
+  ask: (el) => { const pp = prop(el.dataset.id); const go = () => { const r = E.askPJ(S, +el.dataset.id, el.dataset.q); if (!r.ok) { toast(r.msg); sfx('bad'); } else sfx('paper'); renderModal(); }; if (pp.sesiDay !== S.day) act('Setelah berbincang dengan penanggung jawab proposal…', go); else go(); },
+  kor: (el) => { const r = E.koreksiHarga(S, +el.dataset.id, el.dataset.m); toast(r.msg); sfx(r.ok ? 'stamp' : 'bad'); renderModal(); },
+  'sv-open': (el) => { UI.kros = true; modal('svpick', { id: +el.dataset.id, kind: el.dataset.kind }); },
+  'kros-toggle': () => { UI.kros = !UI.kros; renderModal(); },
+  'sv-go': (el) => { const r = el.dataset.kind === 'laporan' ? E.assignTask(S, el.dataset.w, 'laporan', { propId: +el.dataset.id }) : E.assignKroscek(S, el.dataset.kind, +el.dataset.id, el.dataset.w, UI.kros); closeModal(); note(r); },
+  sidak: (el) => act('Setelah meninjau lokasi pekerjaan secara mendadak…', () => { const r = E.sidak(S, +el.dataset.id); note(r); if (r.ok) UI.modal = { type: 'msg', title: 'Hasil sidak', body: P.esc(r.msg) }, render(); }),
+  pertanya: (el) => { const r = E.pertanyakan(S, +el.dataset.id, el.dataset.w); toast(r.msg, 4200); sfx(r.ok ? 'stamp' : 'bad'); render(); },
+  tangan: (el) => { toast(E.setTangan(S, el.dataset.w)); render(); },
+  'rapat-p': () => act('Setelah rapat perangkat desa selesai…', () => note(E.rapat(S, 'perangkat'))),
+  'rapat-e': () => act('Setelah membahas laporan satu per satu…', () => note(E.rapat(S, 'evaluasi'))),
+  'rapat-m': (el) => { const k = el.dataset.k; act('Setelah musyawarah desa berakhir…', () => note(E.rapat(S, 'musyawarah', k))); },
+  kunj: (el) => { const k = el.dataset.k; act({ sawah: 'Setelah menyusuri pematang sawah…', posyandu: 'Setelah mengunjungi posyandu dan menyapa para kader…', jalan: 'Setelah berkeliling jalan dusun bersama Pak RT…' }[k], () => note(E.kunjungan(S, k))); },
+  'pr-lapor': (el) => act('Setelah berkas LPJ diantar ke kantor kecamatan…', () => { note(E.laporKec(S, +el.dataset.id)); renderModal(); }),
+  pad: (el) => { toast(E.padSet(S, el.dataset.k, +el.dataset.lv)); render(); },
   // perangkat
   task: (el) => modal('tugas', { who: el.dataset.w }),
   'task-go': (el) => { const r = E.assignTask(S, el.dataset.w, el.dataset.v); closeModal(); note(r); },
@@ -185,6 +221,7 @@ const ACT = {
 export function init() {
   fit(); addEventListener('resize', fit);
   $('stage').addEventListener('click', (e) => {
+    if (UI.busy) return;
     const el = e.target.closest('[data-act]'); if (!el) return;
     const f = ACT[el.dataset.act]; if (f) { try { f(el); } catch (err) { console.error(err); toast('Terjadi kesalahan: ' + err.message); } }
   });

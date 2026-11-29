@@ -33,6 +33,7 @@ for (const c of Object.values(CASES)) {
     if (ch.fx?.proposal && !PROGRAMS[ch.fx.proposal]) bad(`program ${c.id}`);
     for (const l of ch.fx?.later || []) if (!CASES[l.id]) bad(`later ${c.id}->${l.id}`);
   }
+  for (const t of Object.keys(PROGRAMS)) if (!E.PJ[t] || !NPC[E.PJ[t].k]) bad('PJ program ' + t);
   for (const l of c.lines || []) if (!NPC[l[0]] && l[0] !== 'narasi') bad(`speaker ${c.id}:${l[0]}`);
 }
 
@@ -53,10 +54,16 @@ const sim = (seed, policy, days) => {
       else pick = opts[Math.floor(((S.seed >>> 0) + n * 7919) % opts.length)];
       E.choose(S, pick[1]); n++;
       // simulasi aksi UI: ajukan proposal/mulai program secara otomatis
-      for (const p of S.proposals) { if (p.status === 'Draft') E.submitProposal(S, p.id); if (p.status === 'Revision') E.reviseProposal(S, p.id); if (p.status === 'Funded' && !p.run) E.startProgram(S, p.id); if (p.status === 'Completed') E.makeLPJ(S, p.id); }
+      for (const p of S.proposals) { if (p.status === 'Draft' && policy !== 'korup') { E.askPJ(S, p.id, 'harga'); if (!p.survei.length && !S.staff.nisa.tugas) E.assignKroscek(S, 'harga', p.id, 'hendra', true); E.koreksiHarga(S, p.id, 'tanya'); }
+        if (p.run && S.ap > 0 && n % 5 === 0) E.sidak(S, p.id);
+        if (p.status === 'Draft') E.submitProposal(S, p.id); if (p.status === 'Revision') E.reviseProposal(S, p.id); if (p.status === 'Funded' && !p.run) E.startProgram(S, p.id); if (p.run && !p.laporan.length && !S.staff.nisa.tugas) E.assignTask(S, 'nisa', 'laporan', { propId: p.id });
+        if (p.status === 'Completed') { E.makeLPJ(S, p.id); E.laporKec(S, p.id); } }
       if (S.over) break;
     }
     if (S.over) break;
+    for (const cm of S.cmp) if (!cm.resolved) E.pertanyakan(S, cm.id, cm.a.who);
+    if (S.day % 6 === 0) E.kunjungan(S, ['sawah', 'posyandu', 'jalan'][S.day % 3]);
+    E.rapat(S, 'perangkat'); for (const k of ['umkm', 'bangunan']) if (policy === 'bersih') { E.rapat(S, 'musyawarah', k); if (S.pad[k].sah) E.padSet(S, k, 2); }
     E.endDay(S);
     // invarian
     const nums = [S.desa.kas, S.pribadi.uang, S.desa.kewajiban, ...Object.values(S.ind), S.keluarga, S.hid.risk, S.hid.susp];
@@ -70,7 +77,7 @@ const summary = [];
 for (const policy of ['acak', 'bersih', 'korup']) for (const seed of [1, 2, 3]) {
   const { S, n, seen } = sim(seed * 977, policy, 400);
   const ev = E.evaluate(S);
-  summary.push(`${policy.padEnd(6)} seed=${seed} hari=${S.day} kep=${n} kas=${Math.round(S.desa.kas / 1e5) / 10}jt kelas=${ev.kelas}${S.over ? ' (over:' + S.over.reason + ')' : ''} kasus=${seen.size}`);
+  summary.push(`${policy.padEnd(6)} seed=${seed} hari=${S.day} kep=${n} kas=${Math.round(S.desa.kas / 1e5) / 10}jt kelas=${ev.kelas}${S.over ? ' (over:' + S.over.reason + ')' : ''} kasus=${seen.size} insentif=${Math.round(S.proposals.reduce((a, p) => a + (p.insentif || 0), 0) / 1000)}rb`);
 }
 console.log(summary.join('\n'));
 if (fail) { console.error(`\n${fail} masalah ditemukan.`); process.exit(1); }

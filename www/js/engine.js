@@ -35,6 +35,8 @@ export function newGame(player, seed = (Math.random() * 2 ** 31) | 0) {
     proposals: [], data: { akurasi: 62 }, bansos: { open: false, kuota: 5, kandidat: [], history: [], next: 20 },
     stats: { korup: 0, lapor: 0, bersih: 0, keputusan: 0, audits: [] }, nextAudit: 75, termEnd: TERM_DAYS, periode: 1,
     snap: null, over: null, uid: 1,
+    ap: 3, tangan: 'nisa', cmp: [], pairs: {},
+    pad: { iuran: { lv: 2, sah: true }, umkm: { lv: 0, sah: false }, pajak: { lv: 2, sah: true }, bangunan: { lv: 0, sah: false } },
   };
   startDay(S);
   return S;
@@ -102,6 +104,7 @@ export function applyFx(S, fx, ctx = {}) {
   if (fx.konflik) S.hid.konflik = Math.max(0, S.hid.konflik + fx.konflik);
   if (fx.risk) S.hid.risk = clamp(S.hid.risk + fx.risk, 0, 120);
   for (const k of ['korup', 'lapor', 'bersih']) if (fx[k]) S.stats[k] += fx[k];
+  if (fx.pad) for (const [k, v] of Object.entries(fx.pad)) S.pad[k].lv = clamp(S.pad[k].lv + v, 0, 3);
   if (fx.data) S.data.akurasi = clamp(S.data.akurasi + fx.data);
   if (fx.rel) for (const [k, v] of Object.entries(fx.rel)) S.rel[k] = clamp((S.rel[k] ?? 50) + v);
   if (fx.load) for (const [k, v] of Object.entries(fx.load)) if (S.staff[k]) S.staff[k].beban = clamp(S.staff[k].beban + v);
@@ -110,7 +113,7 @@ export function applyFx(S, fx, ctx = {}) {
   if (fx.proposal) { const p = createProposal(S, fx.proposal); if (p) D.push({ k: 'prop', label: 'Draft proposal dibuat', val: 0, text: PROGRAMS[fx.proposal].nama }); }
   if (fx.submitProp) submitProposal(S, fx.submitProp);
   if (fx.fixProp) { const p = findProp(S, fx.fixProp); if (p) fixFlaw(p); }
-  if (fx.markProp) { const p = findProp(S, fx.markProp); if (p) { p.rab.push(['Penyesuaian harga', 1, 'ls', Math.round(proposalTotal(p) * 0.15)]); p.markup = true; } }
+  if (fx.markProp) { const p = findProp(S, fx.markProp); if (p) { p.rab.push(['Penyesuaian harga', 1, 'ls', Math.round(proposalTotal(p) * 0.15)]); p.lap.push(0); p.markup = true; } }
   if (fx.fast) for (const p of S.proposals) if (p.status === 'Submitted') { p.eta = Math.min(p.eta, S.day + 1); p.fast = true; }
   if (fx.delay) for (const p of S.proposals) if (p.status === 'Submitted') p.eta += fx.delay;
   if (fx.loan) createLoan(S, { ...fx.loan, bank: 'fin', direct: true });
@@ -122,18 +125,24 @@ export function applyFx(S, fx, ctx = {}) {
 
 // ---------------- proposal ----------------
 const findProp = (S, id) => S.proposals.find((p) => p.id === id);
+export const PJ = { irigasi: { k: 'rahman', integ: 80 }, jalan: { k: 'rt', integ: 62 }, posyandu: { k: 'kader', integ: 85 }, lampu: { k: 'dani', integ: 70 }, balai: { k: 'hendra', integ: 42 }, surau: { k: 'ustadz', integ: 88 }, masjid: { k: 'takmir', integ: 66 }, tpq: { k: 'ustadz', integ: 88 }, pasar: { k: 'sri', integ: 58 }, air: { k: 'rt', integ: 62 }, lapangan: { k: 'dani', integ: 70 }, jembatan: { k: 'rahman', integ: 80 } };
+export const inflatedIdx = (p) => p.rab.map((r, i) => i).filter((i) => p.lap[i] !== undefined && (p.lap[i] === 0 ? p.rab[i][3] > 0 : p.rab[i][3] > p.lap[i] * 1.1));
 export function createProposal(S, tid) {
   const T = PROGRAMS[tid]; if (!T) return null;
   if (S.proposals.some((p) => p.tpl === tid && !['Audited', 'Rejected'].includes(p.status))) return null;
-  const rab = T.rab.map((r) => [...r]);
-  if (S.flags.markup_irigasi && tid === 'irigasi') rab.push(['Penyesuaian harga', 1, 'ls', jt(6)]);
-  rab.push([...T.flaw]);
-  const p = { id: nid(S), tpl: tid, nama: T.nama, kat: T.kat, status: 'Draft', rab, flaw: true, markup: !!(S.flags.markup_irigasi && tid === 'irigasi'), hist: [{ day: S.day, s: 'Draft' }], eta: 0, approved: 0, run: false };
+  const pj = PJ[tid]; const rab = [], lap = [];
+  for (const r of T.rab) {
+    const m = chance(S, pj.integ < 60 ? 0.7 : 0.3) ? 0.15 + rnd(S) * 0.25 : 0;
+    lap.push(r[3]); rab.push([r[0], r[1], r[2], Math.round((r[3] * (1 + m)) / 1000) * 1000]);
+  }
+  if (S.flags.markup_irigasi && tid === 'irigasi') { rab.push(['Penyesuaian harga', 1, 'ls', jt(6)]); lap.push(0); }
+  rab.push([...T.flaw]); lap.push(T.flaw[3]);
+  const p = { id: nid(S), tpl: tid, nama: T.nama, kat: T.kat, status: 'Draft', rab, lap, flaw: true, markup: !!(S.flags.markup_irigasi && tid === 'irigasi'), hist: [{ day: S.day, s: 'Draft' }], eta: 0, approved: 0, run: false, known: {}, tanya: [], survei: [], laporan: [], verified: false };
   S.proposals.push(p);
   return p;
 }
 function setStatus(S, p, s) { p.status = s; p.hist.push({ day: S.day, s }); }
-export function fixFlaw(p) { if (!p.flaw) return; p.flaw = false; const i = p.rab.findIndex((r) => r[0] === PROGRAMS[p.tpl].flaw[0] && r[3] === PROGRAMS[p.tpl].flaw[3]); if (i >= 0) p.rab.splice(i, 1); }
+export function fixFlaw(p) { if (!p.flaw) return; p.flaw = false; const i = p.rab.findIndex((r) => r[0] === PROGRAMS[p.tpl].flaw[0] && r[3] === PROGRAMS[p.tpl].flaw[3]); if (i >= 0) { p.rab.splice(i, 1); p.lap.splice(i, 1); } }
 export function submitProposal(S, id) {
   const p = findProp(S, id); if (!p || !['Draft', 'Revision'].includes(p.status)) return false;
   setStatus(S, p, 'Submitted'); p.eta = S.day + 3 + randInt(S, 0, 3) - (S.rel.surya > 65 ? 1 : 0);
@@ -142,27 +151,51 @@ export function submitProposal(S, id) {
 }
 export function reviseProposal(S, id) {
   const p = findProp(S, id); if (!p || p.status !== 'Revision') return false;
-  fixFlaw(p); S.staff.nisa.beban = clamp(S.staff.nisa.beban + 4); submitProposal(S, id); p.eta = S.day + 2; return true;
+  fixFlaw(p); for (const i of inflatedIdx(p).slice().reverse()) { if (p.lap[i] === 0) { p.rab.splice(i, 1); p.lap.splice(i, 1); } else p.rab[i][3] = p.lap[i]; }
+  p.markup = false; S.staff.nisa.beban = clamp(S.staff.nisa.beban + 4); submitProposal(S, id); p.eta = S.day + 2; return true;
 }
 export function startProgram(S, id) {
   const p = findProp(S, id); if (!p || p.status !== 'Funded' || p.run) return { ok: false, msg: 'Program belum bisa dimulai.' };
   const part = Math.round(p.dana * 0.4);
   if (S.desa.kas < part) return { ok: false, msg: 'Kas tidak cukup untuk tahap pertama.' };
   applyKas(S, -part, { kat: p.kat, tujuan: `Tahap 1 (40%): ${p.nama}`, bukti: true });
-  p.run = true; p.mulai = S.day; p.selesai = S.day + PROGRAMS[p.tpl].hari; p.bayar = part;
+  p.mutu = clamp(85 - (p.markup ? 12 : 0) - (S.flags.darma_deal ? 8 : 0) - (S.staff.hendra.beban > 80 ? 5 : 0) + randInt(S, -8, 8)); p.run = true; p.mulai = S.day; p.selesai = S.day + PROGRAMS[p.tpl].hari; p.bayar = part;
   return { ok: true, msg: 'Program dimulai. Perangkat desa memantau pelaksanaan.' };
 }
 export function makeLPJ(S, id) {
-  const p = findProp(S, id); if (!p || p.status !== 'Completed' || p.lpj) return false;
-  p.lpj = true; S.hid.risk = clamp(S.hid.risk - 4, 0, 120); S.staff.nisa.beban = clamp(S.staff.nisa.beban + 5); S.stats.bersih++; return true;
+  const p = findProp(S, id); if (!p || p.status !== 'Completed' || p.lpj) return { ok: false, msg: 'LPJ tidak bisa disusun.' };
+  const n = p.laporan.filter((l) => !l.batal).length;
+  p.lpj = true; p.lpjSkor = clamp(35 + 18 * Math.min(3, n) + (p.mutuKnown ? 10 : 0) + (p.verified ? 7 : 0) - (p.markup ? 25 : 0));
+  S.hid.risk = clamp(S.hid.risk + (p.lpjSkor >= 70 ? -5 : p.lpjSkor >= 50 ? -2 : 3), 0, 120); S.staff.nisa.beban = clamp(S.staff.nisa.beban + 5); if (p.lpjSkor >= 70) S.stats.bersih++;
+  return { ok: true, msg: `LPJ disusun dari ${n} laporan tertulis. Kelengkapan ${Math.round(p.lpjSkor)}/100.${n === 0 ? ' Tanpa laporan tertulis, LPJ lemah.' : ''}` };
+}
+export function laporKec(S, id) {
+  const p = findProp(S, id); if (!p || !p.lpj || p.lapor !== undefined) return { ok: false, msg: 'Belum bisa dilaporkan.' };
+  p.lapor = S.day; inbox(S, `LPJ dikirim: ${p.nama}`, 'Menunggu penilaian kecamatan (±3 hari).', 'doc'); return { ok: true, msg: 'LPJ dilaporkan ke kantor kecamatan. Hasil penilaian dalam 3 hari.' };
+}
+function tickInsentif(S) {
+  for (const p of S.proposals) if (p.lapor !== undefined && !p.insentifDone && S.day >= p.lapor + 3) {
+    p.insentifDone = true;
+    const ok = !p.markup && (p.mutu ?? 85) >= 65 && (p.lpjSkor ?? 0) >= 55;
+    if (ok) {
+      const bonus = Math.round((clamp((p.dana || 0) * 0.04, 300_000, 1_500_000) * (0.6 + 0.4 * Math.min(1, p.lpjSkor / 90)) * ((p.mutu ?? 85) / 85)) / 10000) * 10000;
+      applyPri(S, bonus); S.rel.surya = clamp(S.rel.surya + 3); S.ind.politik = clamp(S.ind.politik + 1.5); S.stats.bersih++; p.insentif = bonus;
+      inbox(S, `Insentif kinerja: ${rp(bonus)}`, `Kecamatan menilai ${p.nama} berhasil dan tertib. Insentif resmi masuk ke rekening pribadi.`, 'ok');
+    } else { S.hid.susp = clamp(S.hid.susp + 3); S.rel.surya = clamp(S.rel.surya - 1); p.insentif = 0; inbox(S, `Tanpa insentif: ${p.nama}`, 'Mutu, kelengkapan LPJ, atau harga belum memenuhi syarat insentif kecamatan.', 'warn'); }
+  }
 }
 function tickProposals(S) {
+  tickInsentif(S);
   for (const p of S.proposals) {
     if (p.status === 'Submitted' && S.day >= p.eta) {
       const tot = proposalTotal(p);
-      let roll = rnd(S);
-      const bonus = (S.rel.surya - 50) / 250 + (p.fast ? 0.4 : 0) + (S.ind.politik - 50) / 400;
-      if (p.flaw && !p.fast && roll < 0.7) {
+      let roll = rnd(S); const infl = inflatedIdx(p);
+      const bonus = (S.rel.surya - 50) / 250 + (p.fast ? 0.4 : 0) + (S.ind.politik - 50) / 400 + (p.verified && !infl.length ? 0.12 : 0) - (infl.length ? 0.1 : 0);
+      if (infl.length) { p.markup = true; S.hid.risk = clamp(S.hid.risk + 6, 0, 120); }
+      if (infl.length && !p.fast && roll < 0.6) {
+        setStatus(S, p, 'Revision'); p.catatan = 'Harga satuan beberapa item melebihi standar kecamatan. Mohon dikoreksi.'; S.hid.susp = clamp(S.hid.susp + 3);
+        inbox(S, `Revisi harga: ${p.nama}`, p.catatan, 'doc');
+      } else if (p.flaw && !p.fast && roll < 0.7) {
         setStatus(S, p, 'Revision'); p.catatan = `Pos "${PROGRAMS[p.tpl].flaw[0]}" tidak terperinci. Mohon revisi RAB.`;
         inbox(S, `Revisi: ${p.nama}`, p.catatan, 'doc');
       } else if (roll + bonus > 0.9 && !p.markup) { setStatus(S, p, 'Rejected'); inbox(S, `Ditolak: ${p.nama}`, 'Kecamatan menolak proposal.', 'warn'); S.ind.trust = clamp(S.ind.trust - 1); }
@@ -183,7 +216,8 @@ function tickProposals(S) {
       const sisa = p.dana - p.bayar;
       applyKas(S, -sisa, { kat: p.kat, tujuan: `Pelunasan (60%): ${p.nama}`, bukti: !S.flags.proyek_tak_sesuai || chance(S, 0.5) });
       setStatus(S, p, 'Completed'); p.run = false;
-      for (const [k, v] of Object.entries(PROGRAMS[p.tpl].dampak)) S.ind[k] = clamp(S.ind[k] + v);
+      const q = (p.mutu ?? 85) / 85; for (const [k, v] of Object.entries(PROGRAMS[p.tpl].dampak)) S.ind[k] = clamp(S.ind[k] + v * q);
+      if ((p.mutu ?? 85) < 60) { S.hid.risk = clamp(S.hid.risk + 8, 0, 120); S.flags.proyek_tak_sesuai = 1; inbox(S, `Mutu rendah: ${p.nama}`, 'Hasil pekerjaan di bawah standar.', 'warn'); }
       inbox(S, `Selesai: ${p.nama}`, 'Program rampung. Susun laporan realisasi (LPJ).', 'ok');
     }
   }
@@ -247,26 +281,40 @@ export const TUGAS = {
   kas: { nama: 'Telusuri buku kas', d: 3, ket: 'Rekonsiliasi transaksi bermasalah.' },
   admin: { nama: 'Rapikan administrasi', d: 3, ket: 'Lengkapi berkas dan bukti.' },
   data: { nama: 'Pendataan penduduk', d: 4, ket: 'Perbarui data keluarga.' },
+  harga: { nama: 'Survei harga lapangan', d: 2, ket: 'Bandingkan harga RAB dengan toko/pasar.' },
+  laporan: { nama: 'Laporan kegiatan tertulis', d: 2, ket: 'Tulis hasil kegiatan sebagai bahan LPJ.' },
+  proyek: { nama: 'Periksa hasil pekerjaan', d: 2, ket: 'Nilai kualitas proyek di lapangan.' },
 };
-export function assignTask(S, who, kind) {
+export function assignTask(S, who, kind, o = {}) {
   const st = S.staff[who];
   if (!st || st.tugas) return { ok: false, msg: 'Perangkat sedang mengerjakan tugas lain.' };
   if (kind === 'data' && S.desa.kas < 300_000) return { ok: false, msg: 'Kas tidak cukup (Rp300 rb).' };
   if (kind === 'data') applyKas(S, -300_000, { kat: 'admin', tujuan: 'Biaya pendataan', bukti: true });
-  st.tugas = { kind, due: S.day + TUGAS[kind].d }; st.beban = clamp(st.beban + 8);
+  st.tugas = { kind, due: S.day + TUGAS[kind].d, ...o }; st.beban = clamp(st.beban + 8);
   return { ok: true, msg: `${NPC[who].nama} ditugaskan: ${TUGAS[kind].nama}.` };
 }
 function tickStaff(S) {
   for (const [who, st] of Object.entries(S.staff)) {
     st.beban = clamp(st.beban - 0.4);
     if (st.tugas && S.day >= st.tugas.due) {
-      const k = st.tugas.kind; st.tugas = null;
+      const k = st.tugas.kind; const o2 = st.tugas; st.tugas = null;
       const manip = st.integ < 55 && st.politik > 50 && chance(S, 0.5);
       const f = manip ? 0.4 : 1;
       let txt = '';
       if (k === 'data') { S.data.akurasi = clamp(S.data.akurasi + 15 * f); txt = 'Pendataan selesai, data penduduk diperbarui.'; }
       else if (k === 'admin') { S.hid.risk = clamp(S.hid.risk - 5 * f, 0, 120); txt = 'Berkas sudah dirapikan dan dilengkapi.'; }
       else if (k === 'kas') { let n = 0; for (const t of problemTxns(S)) if (n < 2 && chance(S, 0.6 * f)) { t.status = 'Menunggu'; n++; } S.hid.risk = clamp(S.hid.risk - n * 2, 0, 120); txt = n ? `${n} transaksi bermasalah berhasil dilengkapi buktinya.` : 'Tidak ada transaksi yang bisa dilengkapi.'; }
+      else if (k === 'laporan') {
+        const p = S.proposals.find((x) => x.id === o2.propId);
+        if (p) { p.laporan.push({ day: S.day, who, txt: manip ? 'Laporan: kegiatan berjalan lancar (tanpa rincian).' : `Laporan tertulis ${NPC[who].nama}: progres, kendala, dan foto lapangan terlampir.`, manip }); txt = `Laporan tertulis ${p.nama} selesai disusun.`; } else txt = 'Proyek tidak ditemukan.';
+      }
+      else if (k === 'harga' || k === 'proyek') {
+        const tg = o2; const p = S.proposals.find((x) => x.id === tg.propId);
+        if (p) {
+          if (k === 'harga') { const vals = p.rab.map((r, i) => (p.lap[i] > 0 ? (manip ? r[3] : Math.round((p.lap[i] * (1 + (rnd(S) - 0.5) * 0.08)) / 1000) * 1000) : 0)); p.survei.push({ who, day: S.day, vals, manip, pair: tg.pair }); p.laporan.push({ day: S.day, who, txt: `Laporan survei harga oleh ${NPC[who].nama}.`, manip }); txt = `Survei harga ${p.nama} selesai.`; if (tg.pair) pushPair(S, { kind: 'harga', who, vals, manip, propId: p.id, pair: tg.pair }); }
+          else { const val = manip ? 92 : Math.round(clamp((p.mutu ?? 80) + (rnd(S) - 0.5) * 8)); p.lapMutu = val; p.laporan.push({ day: S.day, who, txt: `Laporan pemeriksaan mutu oleh ${NPC[who].nama}.`, manip }); txt = `Pemeriksaan ${p.nama}: skor mutu ${val}.`; if (tg.pair) pushPair(S, { kind: 'proyek', who, val, manip, propId: p.id, pair: tg.pair }); }
+        } else txt = 'Proyek tidak ditemukan.';
+      }
       else { S.ind.trust = clamp(S.ind.trust + 1.5 * f); S.ind.layanan = clamp(S.ind.layanan + 1.5 * f); txt = 'Pemeriksaan lapangan selesai; laporan lengkap.'; }
       if (manip) S.hid.risk = clamp(S.hid.risk + 3, 0, 120);
       const lap = { day: S.day, kind: k, txt, manip, checked: false };
@@ -348,9 +396,9 @@ function monthProcess(S) {
   d.saldoAwal = d.kas; d.masuk = 0; d.keluar = 0;
   for (const k of Object.values(d.alok)) k.pakai = 0;
   applyKas(S, 4_300_000, { kat: 'operasional', tujuan: 'Alokasi Dana Desa (ADD)', bukti: true, masuk: 'ADD' });
-  applyKas(S, 400_000, { kat: 'admin', tujuan: 'Pendapatan Asli Desa (sewa balai, retribusi)', bukti: true, masuk: 'PADes' });
+  padBulanan(S);
   if ([2, 5, 8, 11].includes(dateOfDay(S.day).getUTCMonth()) ) applyKas(S, jt(12), { kat: 'infra', tujuan: 'Dana Desa tahap berjalan', bukti: true, masuk: 'Dana Desa' });
-  applyKas(S, -3_600_000, { kat: 'operasional', tujuan: 'Honor perangkat, listrik, ATK', bukti: true });
+  applyKas(S, -4_200_000, { kat: 'operasional', tujuan: 'Honor perangkat, listrik, ATK, ronda', bukti: true });
   if (d.hutangAwal > 0) { const pay = Math.min(d.hutangAwal, d.kas); if (pay > 0) { applyKas(S, -pay, { kat: 'operasional', tujuan: 'Pelunasan tunggakan honor/ATK', bukti: true }); d.hutangAwal -= pay; d.kewajiban = Math.max(0, d.kewajiban - pay); } }
   if (S.flags.utang_desa_gelap || S.flags.aset_digadai) d.kewajiban = Math.round(d.kewajiban * 1.03);
   rep.desa.push(`Kas: ${rp(d0)} → ${rp(d.kas)}`);
@@ -377,7 +425,7 @@ export function startDay(S) {
   if (!S.bansos.open && S.day >= S.bansos.next && S.day >= 20) openBansos(S);
   if (S.bansos.open && S.day > S.bansos.until) { S.bansos.open = false; S.bansos.kandidat = []; S.bansos.next = S.day + 30; S.ind.trust = clamp(S.ind.trust - 3); inbox(S, 'BLT tidak tersalur', 'Periode penyaluran habis tanpa keputusan.', 'warn'); }
   S.snap = { kas: S.desa.kas, pri: S.pribadi.uang, trust: S.ind.trust, layanan: S.ind.layanan, politik: S.ind.politik, perangkat: S.ind.perangkat, keluarga: S.keluarga };
-  S.todayNews = []; S.done = [];
+  S.todayNews = []; S.done = []; S.ap = 3;
   S.queue = buildQueue(S);
   S.plan = [0, 0, 0, 0, 0]; for (const q of S.queue) S.plan[q.phase]++;
 }
@@ -385,7 +433,7 @@ export function startDay(S) {
 function buildQueue(S) {
   const q = []; const day = S.day;
   const recentIds = new Set(S.recent.filter((r) => day - r.d < 8).map((r) => r.id));
-  const quiet = day > 0 && chance(S, 0.12);
+  const quiet = day > 0 && chance(S, 0.07);
   for (let ph = 0; ph < 5; ph++) {
     const picked = [];
     // 1) tindak lanjut jatuh tempo
@@ -403,17 +451,14 @@ function buildQueue(S) {
     }
     if (ph === 2 && S.proposals.some((p) => p.status === 'Draft') && chance(S, 0.55) && !recentIds.has('@rab')) picked.push('@rab');
     if (ph === 1 && S.ind.trust < 35 && !recentIds.has('demo_warga') && chance(S, 0.6)) picked.push('demo_warga');
-    // 4) acak
+    // 4) acak (hari lebih padat: hingga 2 kasus acak per fase)
     if (day > 0 || ph === 0 || ph === 3) {
-      const baseP = [0.5, 0.9, 0.6, 0.55, 0.6][ph];
-      if (!quiet && picked.length < 2 && chance(S, baseP)) {
+      const baseP = [0.6, 1.0, 0.85, 0.8, 0.8][ph];
+      for (let k = 0; k < 2; k++) {
+        if (quiet || picked.length >= 3 || !chance(S, k === 0 ? baseP : baseP * 0.6)) continue;
         const pool = Object.values(CASES).filter((c) => c.phase === ph && (c.w ?? 1) > 0 && !picked.includes(c.id) && !recentIds.has(c.id) && !(c.once && S.seen[c.id]) && (c.minDay ?? 0) <= day && (!c.cond || c.cond(S)) && !c.first);
         const c = pickWeighted(S, pool, (x) => (x.w ?? 1) * (x.id === 'cicilan_mepet' ? 1.5 : 1));
-        if (c) picked.push(c.id);
-      }
-      if (ph === 1 && !quiet && day > 0 && chance(S, 0.3) && picked.length < 2) {
-        const pool = Object.values(CASES).filter((c) => c.phase === 1 && (c.w ?? 1) > 0 && !picked.includes(c.id) && !recentIds.has(c.id) && !(c.once && S.seen[c.id]) && (c.minDay ?? 0) <= day && (!c.cond || c.cond(S)));
-        const c = pickWeighted(S, pool, (x) => x.w ?? 1); if (c) picked.push(c.id);
+        if (c) { picked.push(c.id); recentIds.add(c.id); }
       }
     }
     for (const id of picked) q.push({ id, phase: ph });
@@ -490,6 +535,7 @@ function buildAudit(S) {
   const kind = AUDIT_KIND[S.stats.audits.length % AUDIT_KIND.length];
   const skor = auditScore(S, kind);
   let h = skor < 18 ? 0 : skor < 32 ? 1 : skor < 46 ? 2 : skor < 60 ? 3 : skor < 74 ? 4 : 5;
+  if (h === 5 && !S.hid.invest && skor < 90) h = 4; // hukuman berat butuh pemeriksaan lanjutan lebih dulu
   if (S.hid.invest && h < 4 && skor >= 50) h = 5; // pemeriksaan lanjutan yang masih bermasalah
   const prob = problemTxns(S);
   const refund = h === 3 ? Math.max(500_000, Math.round(prob.reduce((a, t) => a + Math.abs(t.nominal), 0) * 0.8)) : 0;
@@ -600,5 +646,130 @@ export function evaluate(S) {
 
 // ---------------- save / load ----------------
 export function save(S) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* abaikan */ } }
-export function load() { try { if (typeof localStorage === 'undefined') return null; const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const S = JSON.parse(s); return S.v === 1 ? S : null; } catch (e) { return null; } }
+export function load() { try { if (typeof localStorage === 'undefined') return null; const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const S = JSON.parse(s); return S.v === 1 ? migrate(S) : null; } catch (e) { return null; } }
 export function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* abaikan */ } }
+
+function migrate(S) {
+  S.ap ??= 3; S.tangan ??= 'nisa'; S.cmp ??= []; S.pairs ??= {};
+  S.pad ??= { iuran: { lv: 2, sah: true }, umkm: { lv: 0, sah: false }, pajak: { lv: 2, sah: true }, bangunan: { lv: 0, sah: false } };
+  for (const p of S.proposals) { p.lap ??= p.rab.map((r) => r[3]); p.known ??= {}; p.tanya ??= []; p.survei ??= []; p.laporan ??= []; }
+  return S;
+}
+
+// ================= WAKTU LUANG, PJ, SURVEI, SIDAK, RAPAT, PAD =================
+export const useAP = (S, n = 1) => { if (S.ap < n) return false; S.ap -= n; return true; };
+const NOAP = { ok: false, msg: 'Waktu luang hari ini habis.' };
+
+export function askPJ(S, id, q) {
+  const p = findProp(S, id); if (!p) return { ok: false, msg: 'Proposal tidak ada.' };
+  if (p.sesiDay !== S.day) { if (!useAP(S)) return NOAP; p.sesiDay = S.day; }
+  const pj = PJ[p.tpl]; const infl = inflatedIdx(p); p.verified = true; let a = '';
+  const jujur = pj.integ >= 60;
+  if (q === 'uang') {
+    a = `Dana ${rp(proposalTotal(p))} untuk bahan dan upah sesuai RAB. ` + (p.flaw ? `Pos "${PROGRAMS[p.tpl].flaw[0]}" itu untuk keperluan tak terduga, belum sempat dirinci. ` : 'Semua pos sudah dirinci. ');
+    if (infl.length) a += jujur && chance(S, 0.6) ? 'Terus terang, beberapa harga saya beri ruang lebih. Silakan dicek.' : 'Tidak ada yang berlebih, Pak.';
+  } else if (q === 'harga') {
+    if (!infl.length) a = 'Harga sudah sesuai pasaran di toko langganan.';
+    else a = infl.map((i) => { if (p.lap[i] === 0) return `${p.rab[i][0]}: "itu biaya penyesuaian, Pak."`; if (jujur && chance(S, 0.75)) { p.known[i] = p.lap[i]; return `${p.rab[i][0]}: "sebenarnya di toko sekitar ${rp(p.lap[i])}."`; } return `${p.rab[i][0]}: "segitu harga yang saya dapat."`; }).join(' ');
+  } else {
+    a = infl.length ? (jujur ? 'Nota baru sebagian, sisanya menyusul.' : 'Notanya... nanti menyusul, Pak.') : 'Ini notanya, lengkap dan sesuai.';
+  }
+  p.tanya.push({ q, a }); return { ok: true, msg: a };
+}
+export function koreksiHarga(S, id, mode) {
+  const p = findProp(S, id); if (!p) return { ok: false, msg: 'Proposal tidak ada.' };
+  let n = 0;
+  const apply = (i, v) => { if (v > 0 && v < p.rab[i][3]) { p.rab[i][3] = v; n++; } };
+  if (mode === 'tanya') for (const [i, v] of Object.entries(p.known)) apply(+i, v);
+  else {
+    const list = mode === 'min' ? p.survei : p.survei.filter((x) => x.who === mode && !x.batal);
+    if (!list.length) return { ok: false, msg: 'Belum ada hasil survei.' };
+    p.rab.forEach((r, i) => { const vs = list.map((x) => x.vals[i]).filter((v) => v > 0); if (vs.length) apply(i, Math.min(...vs)); });
+  }
+  if (p.rab.some((r, i) => p.lap[i] === 0 && r[0] === 'Penyesuaian harga')) { const i = p.rab.findIndex((r, j) => p.lap[j] === 0); if (mode !== 'tanya') { p.rab.splice(i, 1); p.lap.splice(i, 1); n++; p.markup = false; } }
+  if (!inflatedIdx(p).length) p.markup = false;
+  S.rel.surya = clamp(S.rel.surya + (n ? 1 : 0)); S.stats.bersih += n ? 1 : 0;
+  return { ok: n > 0, msg: n ? `${n} item RAB dikoreksi.` : 'Tidak ada harga yang bisa dikoreksi dari sumber ini.' };
+}
+export function assignKroscek(S, kind, propId, who, kros) {
+  const pair = nid(S);
+  const r = assignTask(S, who, kind, { propId, pair });
+  if (!r.ok || !kros) return r;
+  if (S.tangan === who) return { ok: true, msg: r.msg + ' Tangan kanan adalah petugas yang sama; kroscek tidak dibuat.' };
+  const r2 = assignTask(S, S.tangan, kind, { propId, pair, secret: true });
+  return r2.ok ? { ok: true, msg: `${r.msg} Tangan kanan (${NPC[S.tangan].nama}) mengerjakan hal yang sama secara rahasia.` } : { ok: true, msg: r.msg + ' Tangan kanan sedang sibuk; kroscek batal.' };
+}
+export function setTangan(S, who) { S.tangan = who; return `${NPC[who].nama} menjadi tangan kanan Anda.`; }
+export function sidak(S, id) {
+  const p = findProp(S, id); if (!p || !p.run) return { ok: false, msg: 'Tidak ada pekerjaan berjalan.' };
+  if (!useAP(S)) return NOAP;
+  const prog = clamp(((S.day - p.mulai) / Math.max(1, p.selesai - p.mulai)) * 100); p.mutuKnown = true; p.laporan.push({ day: S.day, who: 'budi', txt: 'Catatan sidak pribadi kepala desa.' });
+  const m = p.mutu; const kual = m >= 80 ? 'rapi dan sesuai spesifikasi' : m >= 60 ? 'cukup, ada bagian yang kurang rapi' : 'buruk: material tipis dan pengerjaan asal';
+  S.ind.trust = clamp(S.ind.trust + 0.5); return { ok: true, msg: `Sidak ${p.nama}: progres ${Math.round(prog)}%. Kualitas ${kual} (skor ${Math.round(m)}).` };
+}
+export function pertanyakan(S, cmpId, who) {
+  const c = S.cmp.find((x) => x.id === cmpId); if (!c || c.resolved) return { ok: false, msg: 'Perbandingan sudah selesai.' };
+  const side = c.a.who === who ? c.a : c.b; const st = S.staff[who]; c.resolved = true;
+  if (side.manip && chance(S, 0.55 + (S.rel[who] - 50) / 200)) {
+    st.known.manip = true; st.loy = clamp(st.loy - 10); S.rel[who] = clamp(S.rel[who] - 5); S.hid.risk = clamp(S.hid.risk - 3, 0, 120);
+    const p = findProp(S, c.propId); if (p) for (const x of p.survei) if (x.who === who && x.pair === c.pair) x.batal = true;
+    c.hasil = `${NPC[who].nama} mengaku melebihkan laporannya. Data pihak itu dibatalkan.`;
+  } else if (side.manip) { st.known.manip = false; c.hasil = `${NPC[who].nama} berkelit. Tidak ada pengakuan; kecurigaan tersisa.`; S.rel[who] = clamp(S.rel[who] - 3); }
+  else { S.rel[who] = clamp(S.rel[who] - 3); c.hasil = `${NPC[who].nama} menjelaskan selisih wajar karena beda toko/waktu pengecekan.`; }
+  return { ok: true, msg: c.hasil };
+}
+function pushPair(S, rep) {
+  const arr = (S.pairs[rep.pair] ||= []); arr.push(rep);
+  if (arr.length === 2) { S.cmp.unshift({ id: nid(S), kind: rep.kind, propId: rep.propId, pair: rep.pair, day: S.day, a: arr[0], b: arr[1], resolved: false }); inbox(S, 'Dua laporan siap dibandingkan', 'Lihat tab Desa → Kegiatan.', 'doc'); delete S.pairs[rep.pair]; }
+}
+export function cmpDiff(c) {
+  if (c.kind === 'harga') { let m = 0; c.a.vals.forEach((v, i) => { const w = c.b.vals[i]; if (v > 0 && w > 0) m = Math.max(m, Math.abs(v - w) / Math.min(v, w)); }); return m; }
+  return Math.abs(c.a.val - c.b.val) / 100;
+}
+
+export function rapat(S, type, arg) {
+  if (type === 'musyawarah') {
+    const g = S.pad[arg]; if (!g || g.sah) return { ok: false, msg: 'Sumber ini sudah sah.' };
+    if (!useAP(S)) return NOAP; applyKas(S, -200_000, { kat: 'sosial', tujuan: 'Konsumsi musyawarah desa', bukti: true });
+    const p = clamp((S.ind.trust + S.ind.politik) / 150 - (g.lv >= 3 ? 0.2 : 0) + 0.1, 0.1, 0.9);
+    if (chance(S, p)) { g.sah = true; S.ind.trust = clamp(S.ind.trust + 1); S.ind.politik = clamp(S.ind.politik + 1); S.stats.bersih++; return { ok: true, msg: 'Musyawarah menyetujui: sumber pendapatan ini kini sah lewat Perdes.' }; }
+    S.ind.trust = clamp(S.ind.trust - 1); return { ok: false, msg: 'Warga menolak pengesahan. Coba lagi dengan tarif lebih rendah.' };
+  }
+  if (type === 'perangkat') {
+    if (!useAP(S)) return NOAP; applyKas(S, -100_000, { kat: 'operasional', tujuan: 'Konsumsi rapat perangkat', bukti: true });
+    for (const st of Object.values(S.staff)) { st.beban = clamp(st.beban - 6); st.loy = clamp(st.loy + 3); }
+    S.ind.perangkat = clamp(S.ind.perangkat + 2); let extra = '';
+    if (S.hid.darma >= 40 && chance(S, 0.4)) { S.staff.hendra.known.rahasia = true; extra = ' Pak Hendra tampak gelisah saat nama Pak Darma disebut.'; }
+    return { ok: true, msg: 'Rapat perangkat selesai: beban dibagi ulang, koordinasi membaik.' + extra };
+  }
+  if (type === 'evaluasi') {
+    if (!useAP(S)) return NOAP; S.ind.perangkat = clamp(S.ind.perangkat + 1); return { ok: true, msg: 'Rapat evaluasi laporan.', open: 'cmp' };
+  }
+  return { ok: false, msg: '?' };
+}
+
+export const SUMBER = { iuran: { nama: 'Iuran warga (kebersihan & ronda)', base: 1_000_000, ic: 'ic_people' }, umkm: { nama: 'Retribusi UMKM & pedagang', base: 900_000, ic: 'ic_coins' }, pajak: { nama: 'Bagi hasil pajak tanah (PBB-P2)', base: 600_000, ic: 'ic_building' }, bangunan: { nama: 'Retribusi izin pembangunan', base: 500_000, ic: 'ic_note' } };
+export const LV = ['Tidak dipungut', 'Rendah', 'Standar', 'Tinggi'];
+const MULT = [0, 0.6, 1, 1.5];
+export const padEst = (S, k) => Math.round((SUMBER[k].base * MULT[S.pad[k].lv] * (k === 'umkm' ? 0.7 + S.ind.layanan / 200 : 1)) / 1000) * 1000;
+export function padSet(S, k, lv) { S.pad[k].lv = lv; return S.pad[k].sah || lv === 0 ? 'Tarif diubah.' : 'Tarif diubah, tetapi belum ada Perdes: ini dihitung pungutan tidak resmi.'; }
+function padBulanan(S) {
+  for (const k of Object.keys(SUMBER)) {
+    const g = S.pad[k]; const amt = padEst(S, k);
+    if (g.lv > 0 && amt > 0) {
+      applyKas(S, amt, { kat: 'admin', tujuan: `${SUMBER[k].nama} (${LV[g.lv]})`, bukti: g.sah, masuk: 'Pendapatan sah (kas balai)' });
+      if (!g.sah) { S.hid.risk = clamp(S.hid.risk + 4, 0, 120); S.ind.trust = clamp(S.ind.trust - 1); }
+    }
+    S.ind.trust = clamp(S.ind.trust + [0.4, 0, -0.3, -1.2][g.lv]);
+  }
+}
+
+export const LOK = { sawah: { nama: 'sawah & saluran irigasi', temu: ['irigasi', 'jembatan'] }, posyandu: { nama: 'posyandu', temu: ['posyandu', 'air'] }, jalan: { nama: 'jalan dusun', temu: ['jalan', 'lampu'] } };
+export function kunjungan(S, k) {
+  const L = LOK[k]; if (!L) return { ok: false, msg: '?' }; if (!useAP(S)) return NOAP;
+  S.ind.trust = clamp(S.ind.trust + 1.5); S.ind.layanan = clamp(S.ind.layanan + 0.5); if (k === 'sawah') S.rel.rahman = clamp(S.rel.rahman + 2);
+  const run = S.proposals.find((p) => p.run); if (run) run.laporan.push({ day: S.day, who: 'budi', txt: `Catatan kunjungan ke ${L.nama}.` });
+  let msg = `Kunjungan ke ${L.nama}: warga senang dikunjungi langsung.`;
+  if (chance(S, 0.4)) { const t = L.temu[randInt(S, 0, 1)]; const p = createProposal(S, t); if (p) msg += ` Ditemukan kebutuhan baru; draft "${p.nama}" dibuat.`; }
+  return { ok: true, msg };
+}

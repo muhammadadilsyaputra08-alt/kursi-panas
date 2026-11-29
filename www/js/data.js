@@ -21,6 +21,8 @@ export const NPC = {
   anto: { nama: 'Pak Anto', peran: 'Kontraktor', sprite: 'rahman', sil: true },
   joni: { nama: 'Pak Joni', peran: 'Staf Kecamatan', sprite: 'rahman', sil: true },
   wirya: { nama: 'Pak Wirya', peran: 'Dana Cepat Nusantara', sprite: 'rahman', sil: true },
+  ustadz: { nama: 'Ustadz Hasan', peran: 'Tokoh Agama', sprite: 'rahman', sil: true },
+  takmir: { nama: 'Pak Haji Ridwan', peran: 'Ketua Takmir', sprite: 'rahman', sil: true },
   auditor: { nama: 'Bu Maya', peran: 'Pemeriksa Inspektorat', sprite: 'nisa', sil: true },
 };
 
@@ -56,6 +58,23 @@ export const PROGRAMS = {
   balai: { nama: 'Rehabilitasi Balai Desa', kat: 'pemeliharaan', pengusul: 'Pemerintah Desa', penerima: 'Seluruh warga', hari: 12, loc: 'balai',
     rab: [['Atap & rangka', 1, 'paket', 9000000], ['Cat & lantai', 1, 'paket', 6000000], ['Upah tukang', 40, 'HOK', 100000]], flaw: ['Biaya tak terduga', 1, 'ls', 1500000], dampak: { trust: 3, layanan: 6, politik: 3 } },
 };
+
+Object.assign(PROGRAMS, {
+  surau: { nama: 'Renovasi Surau Al-Hidayah', kat: 'pemeliharaan', pengusul: 'Pengurus Surau (Ustadz Hasan)', penerima: '80 KK jamaah', hari: 8, loc: 'desa',
+    rab: [['Atap & plafon', 1, 'paket', 5500000], ['Keramik lantai', 40, 'm²', 120000], ['Tempat wudhu', 1, 'paket', 3000000], ['Upah tukang', 18, 'HOK', 100000]], flaw: ['Lain-lain', 1, 'ls', 900000], dampak: { trust: 5, layanan: 4, politik: 2 } },
+  masjid: { nama: 'Pagar & Tempat Wudhu Masjid Jami', kat: 'pemeliharaan', pengusul: 'Takmir Masjid (Pak Haji Ridwan)', penerima: '200 KK jamaah', hari: 10, loc: 'desa',
+    rab: [['Pagar besi', 60, 'm', 250000], ['Tempat wudhu', 1, 'paket', 6500000], ['Cat & paving', 1, 'paket', 4500000], ['Upah tukang', 25, 'HOK', 100000]], flaw: ['Biaya tak terduga', 1, 'ls', 1300000], dampak: { trust: 5, layanan: 5, politik: 3 } },
+  tpq: { nama: 'Rehabilitasi TPQ / Madrasah Diniyah', kat: 'pemberdayaan', pengusul: 'Pengurus TPQ (Ustadz Hasan)', penerima: '70 santri', hari: 7, loc: 'desa',
+    rab: [['Papan tulis & rak', 1, 'paket', 2500000], ['Meja belajar', 20, 'unit', 250000], ['Cat & atap', 1, 'paket', 4000000]], flaw: ['Lain-lain', 1, 'ls', 700000], dampak: { trust: 4, layanan: 6 } },
+  pasar: { nama: 'Rehabilitasi Los Pasar Desa', kat: 'pemberdayaan', pengusul: 'Paguyuban Pedagang (Bu Sri)', penerima: '35 pedagang UMKM', hari: 9, loc: 'balai',
+    rab: [['Atap seng', 1, 'paket', 6000000], ['Lantai semen', 50, 'm²', 90000], ['Lapak kayu', 15, 'unit', 300000], ['Upah tukang', 20, 'HOK', 100000]], flaw: ['Lain-lain', 1, 'ls', 1000000], dampak: { trust: 4, layanan: 5, politik: 2 } },
+  air: { nama: 'Sumur Bor & Air Bersih Dusun Timur', kat: 'infra', pengusul: 'RT 05 / Dusun Timur', penerima: '90 KK', hari: 8, loc: 'desa',
+    rab: [['Pengeboran sumur', 1, 'paket', 9000000], ['Pompa & tandon', 1, 'paket', 5500000], ['Pipa distribusi', 200, 'm', 35000], ['Upah tukang', 15, 'HOK', 100000]], flaw: ['Biaya tak terduga', 1, 'ls', 1200000], dampak: { trust: 7, layanan: 9 } },
+  lapangan: { nama: 'Lapangan Olahraga & Pos Karang Taruna', kat: 'sosial', pengusul: 'Karang Taruna', penerima: 'Pemuda & warga', hari: 8, loc: 'desa',
+    rab: [['Pengurukan & perataan', 1, 'paket', 5000000], ['Gawang & net', 1, 'set', 2500000], ['Pagar jaring', 40, 'm', 120000]], flaw: ['Lain-lain', 1, 'ls', 800000], dampak: { trust: 4, layanan: 3, politik: 2 } },
+  jembatan: { nama: 'Jembatan Beton Kecil Dusun Selatan', kat: 'infra', pengusul: 'Kelompok Tani', penerima: '60 KK petani', hari: 11, loc: 'tani',
+    rab: [['Beton & besi', 1, 'paket', 12000000], ['Pondasi batu', 18, 'm³', 350000], ['Upah tukang', 30, 'HOK', 100000]], flaw: ['Biaya tak terduga', 1, 'ls', 1500000], dampak: { trust: 6, layanan: 8 } },
+});
 
 export const GADAI_AWAL = [
   { id: 'cincin', nama: 'Cincin emas', ic: 'ic_ring', nilai: jt(3.5) },
@@ -442,16 +461,16 @@ add({ id: 'kebutuhan_sari', phase: 4, loc: 'rumah', npc: 'sari', once: true, min
 add({ id: 'cicilan_mepet', phase: 4, loc: 'rumah', npc: 'sari', w: 1.4, minDay: 6, tab: 'profil', cond: (S) => S.pribadi.uang < jt(2.2),
   lines: [L('sari', 'khawatir', '{p}, uang kita tinggal sedikit. Cicilan rumah bulan depan bagaimana?')],
   choices: [
-    ch('Kurangi pengeluaran rumah tangga.', 'ic_down', { keluarga: -5, pri: jt(0.4) }, ['sari', 'sedih', 'Baik, aku hemat. Tapi Dika...']),
+    ch('Kurangi pengeluaran rumah tangga.', 'ic_down', { keluarga: -5, pri: jt(0.4) }, ['sari', 'sedih', 'Baik, aku hemat. Tapi {anak}...']),
     ch('Buka usaha jahit kecil di rumah.', 'ic_wheat', { keluarga: 3, flag: { usaha_sari: 1 } }, ['sari', 'senang', 'Aku coba, {p}.'], { cond: (S) => !S.flags.usaha_sari, hint: 'Sudah dilakukan' }),
     ch('Ajukan pinjaman pribadi ke bank.', 'ic_bank', { openLoan: 1 }, ['sari', 'khawatir', 'Hati-hati bunganya, {p}.']),
     ch('Gadaikan cincin emas.', 'ic_ring', { openGadai: 1 }, ['sari', 'sedih', 'Itu cincin dari ibumu... ya sudah.']),
   ] });
 
 add({ id: 'dika_seragam', phase: 4, loc: 'rumah', npc: 'dika', w: 0.9, minDay: 5, tab: 'profil',
-  lines: [L('dika', 'sedih', 'Ayah/Ibu, seragam Dika sudah kekecilan. Teman-teman sudah pakai yang baru.'), L('sari', 'khawatir', 'Harganya Rp 450 ribu, {p}.')],
+  lines: [L('dika', 'sedih', '{ortu}, seragam {anak} sudah kekecilan. Teman-teman sudah pakai yang baru.'), L('sari', 'khawatir', 'Harganya Rp 450 ribu, {p}.')],
   choices: [
-    ch('Belikan seragam baru.', 'ic_heart', { pri: -450000, keluarga: 5, flag: { dika_seragam: 1 } }, ['dika', 'senang', 'Terima kasih! Dika janji belajar rajin.']),
+    ch('Belikan seragam baru.', 'ic_heart', { pri: -450000, keluarga: 5, flag: { dika_seragam: 1 } }, ['dika', 'senang', 'Terima kasih! {anak} janji belajar rajin.']),
     ch('Tunda sampai gajian.', 'ic_clock', { keluarga: -4 }, ['dika', 'sedih', 'Iya...']),
     ch('Pakai kas desa, anggap perlengkapan kantor.', 'ic_warn', { kas: -450000, txn: { kat: 'operasional', tujuan: 'ATK kantor', bukti: false }, risk: 8, korup: 1, keluarga: 4 }, ['sari', 'curiga', '{p}, itu uang dari mana?'], { style: 'danger' }),
   ] });
@@ -469,11 +488,11 @@ add({ id: 'sari_isu_uang', phase: 4, loc: 'rumah', npc: 'sari', w: 0.8, minDay: 
   choices: [
     ch('Jujur menceritakan semuanya.', 'ic_heart', { keluarga: 4, risk: -2 }, ['sari', 'sedih', 'Terima kasih sudah jujur. Perbaiki ya, {p}.']),
     ch('Menghindar dan mengalihkan.', 'ic_close', { keluarga: -6 }, ['sari', 'sedih', 'Baik. Aku tidak akan bertanya lagi.']),
-    ch('Marah karena dicurigai.', 'ic_warn', { keluarga: -10 }, ['sari', 'marah', 'Aku istrimu/suamimu, bukan musuhmu!'], { style: 'danger' }),
+    ch('Marah karena dicurigai.', 'ic_warn', { keluarga: -10 }, ['sari', 'marah', 'Aku pasanganmu, bukan musuhmu!'], { style: 'danger' }),
   ] });
 
 add({ id: 'keluarga_hangat', phase: 4, loc: 'rumah', npc: 'dika', w: 0.8, tab: 'profil',
-  lines: [L('narasi', 'senang', 'Makan malam sederhana, tapi ramai.'), L('dika', 'senang', 'Ayah/Ibu kepala desa terbaik sedunia! Kata temanku begitu.'), L('sari', 'senang', 'Mereka belum tahu isi kasnya, Dika.')],
+  lines: [L('narasi', 'senang', 'Makan malam sederhana, tapi ramai.'), L('dika', 'senang', '{ortu} kepala desa terbaik sedunia! Kata temanku begitu.'), L('sari', 'senang', 'Mereka belum tahu isi kasnya, {anak}.')],
   choices: [
     ch('Tertawa dan peluk keluarga.', 'ic_heart', { keluarga: 6 }, ['sari', 'senang', 'Capek pun hilang kalau begini.']),
     ch('Ceritakan beban pekerjaan.', 'ic_chat', { keluarga: 3 }, ['sari', 'netral', 'Pelan-pelan, {p}. Kami di sini.']),
@@ -484,6 +503,106 @@ add({ id: 'tawaran_pinjol', phase: 4, loc: 'rumah', npc: 'wirya', w: 0.5, minDay
   choices: [
     ch('Tolak.', 'ic_close', { bersih: 1 }, ['wirya', 'netral', 'Kalau berubah pikiran, hubungi kami.']),
     ch('Ambil Rp5 jt (bunga 4%/bulan).', 'ic_coins', { loan: { nama: 'Pinjaman Cepat', pokok: jt(5), tenor: 6, bunga: 4, admin: 0.05 }, keluarga: -2 }, ['wirya', 'senang', 'Cair, {sapa}. Jangan telat, ya.'], { style: 'danger' }),
+  ] });
+
+
+// ================= KASUS TAMBAHAN (hari lebih padat) =================
+add({ id: 'umkm_keringanan', phase: 1, loc: 'balai', npc: 'sri', w: 0.9, minDay: 8, tab: 'warga',
+  lines: [L('sri', 'khawatir', 'Dagangan sepi, {sapa}. Kalau retribusi UMKM diberlakukan, kami bisa tutup. Tapi desa juga butuh kas, saya mengerti.')],
+  choices: [
+    ch('Turunkan tarif retribusi UMKM.', 'ic_down', { pad: { umkm: -1 }, trust: 3 }, ['sri', 'senang', 'Terima kasih, {sapa}!']),
+    ch('Pertahankan tapi buka rincian penggunaannya.', 'ic_note', { trust: 1, bersih: 1, risk: -1 }, ['sri', 'netral', 'Kalau jelas ke mana uangnya, kami ikhlas.']),
+    ch('Naikkan satu tingkat demi kas desa.', 'ic_up', { pad: { umkm: 1 }, trust: -3 }, ['sri', 'sedih', 'Baik... kami cari akal.'], { style: 'danger' }),
+  ] });
+add({ id: 'iuran_ronda', phase: 1, loc: 'desa', npc: 'rt', w: 0.9, minDay: 6, tab: 'warga',
+  lines: [L('rt', 'netral', 'Warga minta iuran ronda dan kebersihan dinaikkan supaya petugas dapat uang rokok, {sapa}. Sebagian setuju, sebagian tidak.')],
+  choices: [
+    ch('Bahas dalam musyawarah dulu.', 'ic_people', { trust: 2, politik: 1, bersih: 1 }, ['rt', 'senang', 'Itu yang adil, {sapa}.']),
+    ch('Naikkan sepihak satu tingkat.', 'ic_up', { pad: { iuran: 1 }, trust: -4, risk: 3 }, ['rt', 'khawatir', 'Hati-hati, ada yang bakal protes.'], { style: 'danger' }),
+    ch('Biarkan seperti sekarang.', 'ic_hand', {}, ['rt', 'netral', 'Baik.']),
+  ] });
+add({ id: 'pajak_tanah', phase: 1, loc: 'balai', npc: 'joko', w: 0.8, minDay: 10, tab: 'warga',
+  lines: [L('joko', 'sedih', 'Pajak tanah saya nunggak dua tahun, {sapa}. Panen gagal. Apa ada keringanan?')],
+  choices: [
+    ch('Beri cicilan tanpa denda.', 'ic_calendar', { kas: 300000, txn: { kat: 'admin', tujuan: 'Cicilan pajak tanah warga', bukti: true, masuk: 'Pajak tanah' }, trust: 3 }, ['joko', 'senang', 'Terima kasih, {sapa}.'], { style: 'good' }),
+    ch('Tagih tegas sesuai aturan.', 'ic_note', { kas: 600000, txn: { kat: 'admin', tujuan: 'Pelunasan pajak tanah', bukti: true, masuk: 'Pajak tanah' }, trust: -2 }, ['joko', 'sedih', 'Baik, saya usahakan.']),
+    ch('Hapus tunggakannya diam-diam.', 'ic_warn', { risk: 6, trust: 2, korup: 1 }, ['joko', 'senang', 'Rahasia kita, {sapa}.'], { style: 'danger' }),
+  ] });
+add({ id: 'keluhan_sampah', phase: 1, loc: 'desa', npc: 'kader', w: 0.8, minDay: 5, tab: 'warga',
+  lines: [L('kader', 'netral', 'Sampah di tepi sungai menumpuk, {sapa}. Anak-anak sering diare.')],
+  choices: [
+    ch('Alokasikan Rp500 rb untuk kerja bakti.', 'ic_coins', { kas: -500000, txn: { kat: 'sosial', tujuan: 'Kerja bakti kebersihan', bukti: true }, layanan: 3, trust: 2 }, ['kader', 'senang', 'Warga siap turun!']),
+    ch('Ajak swadaya warga.', 'ic_people', { layanan: 1, trust: 1 }, ['kader', 'netral', 'Kami coba.']),
+    ch('Nanti saja.', 'ic_clock', { layanan: -2, trust: -1 }, ['kader', 'sedih', 'Baik...']),
+  ] });
+add({ id: 'lomba_17an', phase: 1, loc: 'balai', npc: 'dani', once: true, w: 1.2, minDay: 3, tab: 'warga',
+  lines: [L('dani', 'senang', 'Sebentar lagi tujuh belasan, {sapa}! Karang taruna mau bikin lomba. Butuh sekitar Rp 1,5 juta.')],
+  choices: [
+    ch('Danai penuh Rp1,5 jt.', 'ic_coins', { kas: -jt(1.5), txn: { kat: 'sosial', tujuan: 'Lomba 17 Agustus', bukti: true }, trust: 5, politik: 2 }, ['dani', 'senang', 'Merdeka! Desa kita meriah!'], { cond: (S) => S.desa.kas >= jt(1.5), hint: 'Kas tidak cukup' }),
+    ch('Danai separuh, sisanya sponsor warga.', 'ic_hand', { kas: -750000, txn: { kat: 'sosial', tujuan: 'Lomba 17 Agustus (sebagian)', bukti: true }, trust: 3 }, ['dani', 'netral', 'Siap, kami cari sponsor.']),
+    ch('Tidak ada anggaran.', 'ic_close', { trust: -3, politik: -1 }, ['dani', 'sedih', 'Ya sudah...']),
+  ] });
+add({ id: 'izin_bangunan', phase: 2, loc: 'kantor', npc: 'anto', w: 0.9, minDay: 12, tab: 'desa',
+  lines: [L('anto', 'netral', 'Saya mau bangun ruko kecil di tepi jalan desa, {sapa}. Soal izin, bisa dibuat cepat... dan murah?')],
+  choices: [
+    ch('Proses resmi, retribusi Rp400 rb.', 'ic_note', { kas: 400000, txn: { kat: 'admin', tujuan: 'Retribusi izin pembangunan', bukti: true, masuk: 'Retribusi bangunan' }, bersih: 1, trust: 1 }, ['anto', 'netral', 'Baik, saya ikuti prosedur.'], { style: 'good' }),
+    ch('Terima uang pelicin Rp1 jt.', 'ic_coins', { pri: jt(1), korup: 1, risk: 10, susp: 4 }, ['anto', 'senang', 'Cepat beres, ya.'], { style: 'danger' }),
+    ch('Tolak karena melanggar tata ruang.', 'ic_close', { trust: 2, bersih: 1, risk: -1 }, ['anto', 'marah', 'Hmph, kita lihat saja.']),
+  ] });
+add({ id: 'pj_desak', phase: 2, loc: 'kantor', npc: 'rahman', w: 1, minDay: 4, tab: 'desa', cond: (S) => S.proposals.some((p) => p.status === 'Draft'),
+  lines: [L('rahman', 'netral', 'Proposal kami kapan diajukan ke kecamatan, {sapa}? Saya siap ditanya soal harga dan nota, kapan pun.')],
+  choices: [
+    ch('Saya verifikasi dulu bersama Bapak.', 'ic_search', { rel: { rahman: 2 }, bersih: 1 }, ['rahman', 'senang', 'Silakan, buka-bukaan saja.']),
+    ch('Segera diajukan minggu ini.', 'ic_check', { rel: { rahman: 3 } }, ['rahman', 'senang', 'Terima kasih!']),
+    ch('Sabar, antre.', 'ic_clock', { rel: { rahman: -2 } }, ['rahman', 'sedih', 'Baik...']),
+  ] });
+add({ id: 'bpd_transparansi', phase: 3, loc: 'rapat', npc: 'rt', w: 0.8, minDay: 14, tab: 'desa',
+  lines: [L('rt', 'netral', 'Perwakilan BPD meminta anggaran desa diumumkan di papan informasi, {sapa}. Warga ingin tahu ke mana uangnya.')],
+  choices: [
+    ch('Pasang papan informasi (Rp300 rb).', 'ic_note', { kas: -300000, txn: { kat: 'admin', tujuan: 'Papan informasi anggaran', bukti: true }, trust: 4, risk: -3, bersih: 1, politik: 2 }, ['rt', 'senang', 'Ini baru terbuka.'], { style: 'good' }),
+    ch('Cukup laporan lisan di rapat.', 'ic_chat', { trust: 1 }, ['rt', 'netral', 'Ya, lumayan.']),
+    ch('Itu urusan internal pemerintah desa.', 'ic_close', { trust: -3, politik: -2, risk: 3 }, ['rt', 'curiga', 'Kalau tak ada yang disembunyikan, kenapa takut?'], { style: 'danger' }),
+  ] });
+add({ id: 'hajatan_undangan', phase: 4, loc: 'rumah', npc: 'sari', w: 0.9, minDay: 3, tab: 'profil',
+  lines: [L('sari', 'netral', '{p}, undangan hajatan tetangga datang. Amplop biasanya seratus ribu. Kita datang, kan?')],
+  choices: [
+    ch('Datang sekeluarga.', 'ic_family', { pri: -100000, trust: 2, keluarga: 3, politik: 1 }, ['sari', 'senang', 'Sekalian silaturahmi.']),
+    ch('Titip salam saja.', 'ic_hand', { trust: -1, keluarga: -1 }, ['sari', 'bingung', 'Hmm, nanti dikira sombong.']),
+  ] });
+add({ id: 'arisan_ibu', phase: 4, loc: 'rumah', npc: 'sari', w: 0.7, minDay: 8, tab: 'profil',
+  lines: [L('sari', 'curiga', 'Di arisan ibu-ibu, semua tanya proyek desa. Aku bilang tidak tahu apa-apa. Betul kan, {p}?')],
+  choices: [
+    ch('Ceritakan yang boleh diceritakan.', 'ic_chat', { keluarga: 3, trust: 1 }, ['sari', 'senang', 'Oke, aku jawab sesuai itu.']),
+    ch('Jangan bahas urusan kantor di rumah.', 'ic_close', { keluarga: -2 }, ['sari', 'sedih', 'Baik...']),
+  ] });
+
+add({ id: 'surau_rusak', phase: 1, loc: 'desa', npc: 'ustadz', w: 0.9, minDay: 7, tab: 'warga',
+  lines: [L('ustadz', 'netral', 'Atap surau bocor kalau hujan, {sapa}. Jamaah sampai harus mundur ke teras. Kami ingin mengajukan renovasi.')],
+  choices: [
+    ch('Buatkan proposal renovasi surau.', 'ic_note', { proposal: 'surau', trust: 2, politik: 1 }, ['ustadz', 'senang', 'Alhamdulillah. Kami siap menjelaskan setiap rupiahnya.']),
+    ch('Bantu tambal atap dulu (Rp1 jt).', 'ic_coins', { kas: -jt(1), txn: { kat: 'pemeliharaan', tujuan: 'Tambal atap surau', bukti: true }, trust: 3 }, ['ustadz', 'senang', 'Setidaknya aman dari hujan.'], { cond: (S) => S.desa.kas >= jt(1), hint: 'Kas tidak cukup' }),
+    ch('Dana desa tidak untuk rumah ibadah.', 'ic_close', { trust: -3, politik: -1 }, ['ustadz', 'sedih', 'Baik, kami cari jalan lain.']),
+  ] });
+add({ id: 'takmir_masjid', phase: 1, loc: 'desa', npc: 'takmir', w: 0.8, minDay: 12, tab: 'warga',
+  lines: [L('takmir', 'netral', 'Masjid kami butuh pagar dan tempat wudhu yang layak, {sapa}. Kalau lewat proposal desa, kami ikut aturan.')],
+  choices: [
+    ch('Siapkan proposal masjid.', 'ic_note', { proposal: 'masjid', trust: 2 }, ['takmir', 'senang', 'Terima kasih, {sapa}.']),
+    ch('Ajukan TPQ dulu, masjid menyusul.', 'ic_hand', { proposal: 'tpq', trust: 1 }, ['takmir', 'netral', 'Baik, bertahap tidak masalah.']),
+    ch('Minta swadaya jamaah dulu.', 'ic_people', { trust: 0, politik: 1 }, ['takmir', 'netral', 'Kami coba galang dulu.']),
+  ] });
+add({ id: 'air_bersih', phase: 1, loc: 'desa', npc: 'rt', w: 0.8, minDay: 15, tab: 'warga',
+  lines: [L('rt', 'khawatir', 'Sumur warga Dusun Timur mengering, {sapa}. Mereka harus beli air tangki.')],
+  choices: [
+    ch('Ajukan proposal sumur bor.', 'ic_note', { proposal: 'air', trust: 3 }, ['rt', 'senang', 'Semoga cepat cair.']),
+    ch('Subsidi air tangki sementara (Rp600 rb).', 'ic_coins', { kas: -600000, txn: { kat: 'bantuan', tujuan: 'Subsidi air bersih', bukti: true }, trust: 3, layanan: 2 }, ['rt', 'netral', 'Lumayan untuk seminggu.']),
+    ch('Tunggu musim hujan.', 'ic_clock', { trust: -3, layanan: -2 }, ['rt', 'sedih', 'Semoga hujan cepat datang...']),
+  ] });
+add({ id: 'pasar_los', phase: 1, loc: 'balai', npc: 'sri', w: 0.7, minDay: 20, tab: 'warga',
+  lines: [L('sri', 'netral', 'Los pasar bocor, {sapa}. Kalau pasar bagus, pedagang betah dan retribusi juga lancar.')],
+  choices: [
+    ch('Buat proposal rehab pasar.', 'ic_note', { proposal: 'pasar', trust: 2, politik: 1 }, ['sri', 'senang', 'Kami dukung penuh.']),
+    ch('Usul jembatan dusun lebih dulu.', 'ic_hand', { proposal: 'jembatan' }, ['sri', 'bingung', 'Terserah {sapa} saja.']),
+    ch('Usul lapangan karang taruna.', 'ic_hand', { proposal: 'lapangan' }, ['sri', 'bingung', 'Hmm, baiklah.']),
   ] });
 
 // ================= RAPAT & AUDIT DINAMIS: dibuat di engine =================

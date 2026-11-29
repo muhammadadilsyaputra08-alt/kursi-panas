@@ -62,6 +62,7 @@ export function tpl(S, text) {
     kades: P.gender === 'P' ? 'Bu Kades' : 'Pak Kades',
     pasangan: P.pasangan,
     anak: P.anak,
+    ortu: P.gender === 'P' ? 'Ibu' : 'Ayah',
     desa: S.desa.nama,
   };
   return text.replace(/\{(\w+)\}/g, (_, k) => map[k] ?? `{${k}}`);

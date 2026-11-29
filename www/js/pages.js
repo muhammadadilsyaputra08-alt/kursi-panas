@@ -68,12 +68,12 @@ export function beranda(S) {
     const st = total === 0 ? '<span class="pill grey">Tenang</span>' : left === 0 ? '<span class="pill ok">Selesai</span>' : (cur === i || (cur < 0 && rem.slice(0, i).every((x) => x === 0))) ? `<span class="pill wait">${done}/${total}</span>` : `<span class="pill info">${total} agenda</span>`;
     return `<div class="row" style="padding:10px 0">${ic(p.ic, 's')}<div class="grow"><b>${p.nama}</b><small>${p.jam}</small></div>${st}</div>`;
   }).join('');
-  const kabar = S.inbox.slice(0, 2).map((m) => `<div class="row" style="padding:8px 0;font-size:25px">${ic(m.kind === 'warn' ? 'ic_warn' : m.kind === 'ok' ? 'ic_check' : 'ic_mail', 'xs')}<div class="grow"><b>${esc(m.title)}</b></div></div>`).join('') || '<div class="hint">Belum ada kabar baru.</div>';
+  const kabar = S.inbox.slice(0, 1).map((m) => `<div class="row" style="padding:8px 0;font-size:25px">${ic(m.kind === 'warn' ? 'ic_warn' : m.kind === 'ok' ? 'ic_check' : 'ic_mail', 'xs')}<div class="grow"><b>${esc(m.title)}</b></div></div>`).join('') || '<div class="hint">Belum ada kabar baru.</div>';
   const left = S.queue.length + (S.cur ? 1 : 0);
   const btn = S.cur ? `<button class="btn block" data-act="next">${ic('ic_arrow', 's')} Lanjutkan kasus</button>` : left ? `<button class="btn block" data-act="next">${ic('ic_arrow', 's')} Mulai: ${PHASES[S.queue[0].phase].nama}</button>` : `<button class="btn green block" data-act="endday">${ic('ic_moon', 's')} Akhiri hari</button>`;
   return `${sprite('budi', 'netral')}
   <div class="scene-panel"><div class="card" style="padding:22px 28px"><h2>${ic('ic_calendar', 's')} Agenda hari ini<span class="r">${S.done.length} keputusan</span></h2>${rows}</div>
-  <div class="card" style="padding:16px 28px"><h2 style="margin-bottom:4px;font-size:30px">${ic('ic_mail', 's')} Kabar terbaru<span class="r" data-act="inbox">Lihat semua</span></h2>${kabar}</div>${btn}</div>`;
+  <div class="card" style="padding:16px 28px"><h2 style="margin-bottom:4px;font-size:30px">${ic('ic_mail', 's')} Kabar terbaru<span class="r" data-act="inbox">Lihat semua</span></h2>${kabar}</div>${S.ap > 0 ? `<button class="btn navy block" data-act="giat">${ic('ic_clock', 's', 'white')} Waktu luang: ${'●'.repeat(S.ap)}${'○'.repeat(Math.max(0, 3 - S.ap))} • Rapat, sidak, verifikasi</button>` : ''}${btn}</div>`;
 }
 
 // ---------- WARGA ----------
@@ -100,8 +100,8 @@ export function warga(S) {
 // ---------- DESA ----------
 export function desa(S, UI) {
   const sub = UI.sub.desa;
-  let body = seg([['dash', 'Dashboard'], ['prop', 'Proposal'], ['staff', 'Perangkat']], sub, 'sub-desa');
-  if (sub === 'dash') body += dashboard(S); else if (sub === 'prop') body += proposals(S); else body += staffPage(S);
+  let body = seg([['dash', 'Ringkas'], ['prop', 'Proposal'], ['staff', 'Perangkat'], ['giat', 'Kegiatan']], sub, 'sub-desa');
+  if (sub === 'dash') body += dashboard(S); else if (sub === 'prop') body += proposals(S); else if (sub === 'staff') body += staffPage(S); else body += giat(S);
   return page('Desa', S.desa.nama + ' • Tahun ' + tahunKe(S.day), body);
 }
 function dashboard(S) {
@@ -132,8 +132,23 @@ function staffPage(S) {
     <div class="row"><div class="grow">Hubungan politik</div>${q(st.politik, st.known.rahasia)}</div>
     <div class="row"><div class="grow">Rahasia pribadi</div><span class="muted" style="text-align:right;max-width:420px">${st.known.rahasia ? esc(st.rahasia) : 'Belum diketahui'}</span></div></div>
     ${lap ? `<div class="hint" style="margin:8px 0">Laporan terakhir (hari ${lap.day}): ${esc(lap.txt)} ${lap.checked ? (lap.manip && st.known.manip ? '⚠ dikoreksi' : '✓ diperiksa') : ''}</div>` : ''}
-    <div class="chips" style="margin-top:6px"><button class="btn sm navy ${st.tugas ? 'off' : ''}" data-act="task" data-w="${k}">Beri tugas</button><button class="btn sm navy" data-act="evalstaff" data-w="${k}">Evaluasi</button><button class="btn sm navy" data-act="klarif" data-w="${k}">Klarifikasi</button>${lap && !lap.checked ? `<button class="btn sm green" data-act="checkrep" data-w="${k}">Periksa hasil</button>` : ''}<button class="btn sm red" data-act="tegur" data-w="${k}">Teguran</button></div></div>`;
+    <div class="chips" style="margin-top:6px"><button class="btn sm navy ${st.tugas ? 'off' : ''}" data-act="task" data-w="${k}">Beri tugas</button><button class="btn sm navy" data-act="evalstaff" data-w="${k}">Evaluasi</button><button class="btn sm navy" data-act="klarif" data-w="${k}">Klarifikasi</button>${lap && !lap.checked ? `<button class="btn sm green" data-act="checkrep" data-w="${k}">Periksa hasil</button>` : ''}<button class="btn sm red" data-act="tegur" data-w="${k}">Teguran</button><button class="btn sm ${S.tangan === k ? 'green' : 'navy'}" data-act="tangan" data-w="${k}">${S.tangan === k ? '★ Tangan kanan' : 'Jadikan tangan kanan'}</button></div></div>`;
   }).join('');
+}
+
+function giat(S) {
+  const run = S.proposals.filter((p) => p.run);
+  const cmp = S.cmp.slice(0, 5);
+  return `<div class="card navy"><div class="muted">Waktu luang hari ini</div><div class="big" style="font-size:56px">${'●'.repeat(S.ap)}${'○'.repeat(Math.max(0, 3 - S.ap))}</div><div class="muted">Dipakai untuk rapat, sidak, dan verifikasi proposal. Pulih setiap pagi.</div></div>
+  <div class="card"><h2>${ic('ic_people', 's')} Rapat</h2>
+   <button class="opt" data-act="rapat-p"><b>Rapat perangkat desa</b><span>Bagi ulang beban kerja, naikkan loyalitas. Rp100 rb • 1 waktu</span></button>
+   <button class="opt" style="margin-top:10px" data-act="rapat-e"><b>Rapat evaluasi laporan</b><span>Bandingkan laporan petugas dan pertanyakan selisih. 1 waktu</span></button>
+   <div class="hint" style="margin-top:10px">Musyawarah pengesahan Perdes pendapatan ada di Keuangan → Kas Desa.</div></div>
+  <div class="card"><h2>${ic('ic_wheat', 's')} Kunjungan lapangan</h2><div class="hint" style="margin-bottom:10px">Turun langsung: warga merasa didengar, dan Anda bisa menemukan kebutuhan baru. 1 waktu.</div><div class="chips" style="margin-top:0"><button class="btn sm" data-act="kunj" data-k="sawah">Sawah</button><button class="btn sm" data-act="kunj" data-k="posyandu">Posyandu</button><button class="btn sm" data-act="kunj" data-k="jalan">Jalan dusun</button></div></div>
+  <div class="card"><h2>${ic('ic_search', 's')} Hasil pekerjaan</h2>${run.length ? run.map((p) => `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(p.nama)}</b><small>Selesai hari ke-${p.selesai}${p.mutuKnown ? ' • mutu terverifikasi' : ''}${p.lapMutu ? ` • laporan petugas: ${p.lapMutu}` : ''}</small></div><button class="btn sm" data-act="sidak" data-id="${p.id}">Sidak</button><button class="btn sm navy" data-act="sv-open" data-id="${p.id}" data-kind="proyek">Tugaskan cek</button><button class="btn sm navy" data-act="sv-open" data-id="${p.id}" data-kind="laporan">Laporan tertulis</button></div>`).join('') : '<div class="hint">Belum ada program berjalan.</div>'}</div>
+  <div class="card"><h2>${ic('ic_magnify_doc', 's')} Bandingkan laporan${cmp.length ? `<span class="r">${cmp.filter((c) => !c.resolved).length} belum selesai</span>` : ''}</h2>${cmp.length ? cmp.map((c) => { const p = S.proposals.find((x) => x.id === c.propId); const d = E.cmpDiff(c); const flag = c.kind === 'harga' ? d > 0.12 : d > 0.12;
+    const side = (x) => c.kind === 'harga' ? `total ${rp(x.vals.reduce((a, v) => a + v, 0))}` : `skor ${x.val}`;
+    return `<div class="card paper" style="padding:18px 22px"><b>${c.kind === 'harga' ? 'Survei harga' : 'Mutu proyek'}: ${esc(p?.nama || '-')}</b><div class="row"><div class="grow">${NPC[c.a.who].nama}</div><b>${side(c.a)}</b></div><div class="row"><div class="grow">${NPC[c.b.who].nama}${c.b.who === S.tangan ? ' (tangan kanan)' : ''}</div><b>${side(c.b)}</b></div><div class="${flag ? 'neg' : 'pos'}" style="font-weight:700">${flag ? 'Ada selisih mencolok — pertanyakan.' : 'Selisih wajar.'}</div>${c.resolved ? `<div class="hint">${esc(c.hasil)}</div>` : `<div class="chips"><button class="btn sm red" data-act="pertanya" data-id="${c.id}" data-w="${c.a.who}">Tanya ${NPC[c.a.who].nama.replace('Pak ', '').replace('Bu ', '')}</button><button class="btn sm red" data-act="pertanya" data-id="${c.id}" data-w="${c.b.who}">Tanya ${NPC[c.b.who].nama.replace('Pak ', '').replace('Bu ', '')}</button></div>`}</div>`; }).join('') : '<div class="hint">Beri tugas yang sama ke petugas dan tangan kanan (kroscek rahasia) dari Proposal atau Hasil pekerjaan. Hasilnya dibandingkan di sini.</div>'}</div>`;
 }
 
 // ---------- KEUANGAN ----------
@@ -143,10 +158,14 @@ export function keuangan(S, UI) {
   if (sub === 'kas') {
     body += `<div class="card navy"><div class="muted">Saldo kas (tersedia)</div><div class="big">${rp(d.kas)}</div><div class="grid3" style="margin-top:16px"><div class="stat"><small>Saldo awal</small><b>${rpShort(d.saldoAwal)}</b></div><div class="stat"><small>Pemasukan</small><b>${rpShort(d.masuk)}</b></div><div class="stat"><small>Pengeluaran</small><b>${rpShort(d.keluar)}</b></div></div></div>
     <div class="grid3"><div class="stat"><small>Dialokasikan</small><b>${rpShort(E.dialokasikan(S))}</b></div><div class="stat"><small>Belum dicairkan</small><b>${rpShort(d.belumCair)}</b></div><div class="stat"><small>Kewajiban</small><b style="color:${d.kewajiban > 0 ? 'var(--red-d)' : 'var(--navy)'}">${rpShort(d.kewajiban)}</b></div></div>
+    ${padCard(S)}
     <div class="card"><h2>${ic('ic_coins', 's')} Anggaran per kategori</h2>${Object.entries(d.alok).map(([k, v]) => `<div class="row" style="border:0;padding:8px 0 2px"><div class="grow">${KATEGORI[k]}</div><small style="display:inline">${rpShort(v.pakai)} / ${rpShort(v.pagu)}</small></div>${bar((v.pakai / v.pagu) * 100, v.pakai > v.pagu ? 'red' : 'blue')}`).join('')}</div>
     <div class="card"><h2>${ic('ic_note', 's')} Riwayat transaksi<span class="r">${E.problemTxns(S).length} bermasalah</span></h2>${d.txns.slice(0, 14).map((t) => `<button class="row" style="width:100%;text-align:left" data-act="txn" data-id="${t.id}"><div class="grow"><b>${esc(t.tujuan)}</b><small>Hari ${t.day} • ${KATEGORI[t.kat] || t.kat}</small></div><div style="text-align:right"><b class="${t.nominal >= 0 ? 'pos' : 'neg'}">${t.nominal >= 0 ? '+' : ''}${rpShort(t.nominal)}</b><br><span class="pill ${TXN_PILL[t.status] || 'grey'}">${t.status}</span></div></button>`).join('') || '<div class="hint">Belum ada transaksi.</div>'}</div>`;
   } else body += pribadi(S);
   return page('Keuangan', sub === 'kas' ? 'Kas Desa ' + d.nama.replace('Desa ', '') : 'Keuangan pribadi & keluarga', body);
+}
+function padCard(S) {
+  return `<div class="card"><h2>${ic('ic_building', 's')} Pendapatan sah (kas balai)</h2><div class="hint" style="margin-bottom:10px">Iuran warga, retribusi UMKM, pajak tanah, dan izin pembangunan. Pungutan tanpa Perdes dianggap tidak resmi dan jadi temuan.</div>${Object.entries(E.SUMBER).map(([k, v]) => { const g = S.pad[k]; return `<div style="padding:12px 0;border-bottom:2px dashed var(--panel-d)"><div class="row" style="border:0;padding:0 0 8px">${ic(v.ic, 's')}<div class="grow"><b>${v.nama}</b><small>Perkiraan ${rpShort(E.padEst(S, k))}/bulan</small></div><span class="pill ${g.sah ? 'ok' : 'bad'}">${g.sah ? 'Sah (Perdes)' : 'Belum Perdes'}</span></div><div class="chipsel">${E.LV.map((l, i) => `<button class="${g.lv === i ? 'on' : ''}" style="font-size:24px;padding:10px 16px" data-act="pad" data-k="${k}" data-lv="${i}">${l}</button>`).join('')}</div>${!g.sah ? `<button class="btn sm navy" style="margin-top:10px" data-act="rapat-m" data-k="${k}">Sahkan lewat musyawarah (1 waktu)</button>` : ''}</div>`; }).join('')}</div>`;
 }
 function pribadi(S) {
   const p = S.pribadi; const inc = E.incomePribadi(S), out = E.pengeluaranPribadi(S), ang = E.angsuranBulanan(S), sisa = E.sisaBulan(S);
@@ -198,9 +217,34 @@ export function modalProposal(S, id) {
   if (p.status === 'Draft') acts.push(`<button class="btn" data-act="pr-submit" data-id="${p.id}">Ajukan ke kecamatan</button>`);
   if (p.status === 'Revision') acts.push(`<button class="btn" data-act="pr-revise" data-id="${p.id}">Revisi RAB</button>`);
   if (p.status === 'Funded' && !p.run) acts.push(`<button class="btn green" data-act="pr-start" data-id="${p.id}">Laksanakan program</button>`);
-  if (p.status === 'Completed' && !p.lpj) acts.push(`<button class="btn green" data-act="pr-lpj" data-id="${p.id}">Susun laporan realisasi</button>`);
-  const info = p.run ? `Sedang dilaksanakan. Selesai hari ke-${p.selesai}.` : p.status === 'Submitted' ? `Menunggu evaluasi sekitar hari ke-${p.eta}.` : p.status === 'Funded' ? `Dana ${rp(p.dana)} tersedia di kas.` : p.lpj ? 'Laporan realisasi sudah disusun.' : '';
-  return sheet(p.nama, `<div class="card paper" style="position:relative"><div class="muted" style="color:var(--ink-s)">Pengusul: ${esc(T.pengusul)}<br>Penerima manfaat: ${esc(T.penerima)}</div><table class="paper-table" style="margin-top:12px">${rows}<tr><th>Total RAB</th><th>${rp(E.proposalTotal(p))}</th></tr></table>${stamp ? `<img src="${A(`ui/stamps/${stamp}.png`)}" style="position:absolute;right:10px;top:10px;width:240px;opacity:.9;transform:rotate(-8deg);animation:slam .5s">` : ''}</div><div style="display:flex;gap:14px;align-items:center">${propSt(p.status)}<span class="hint">${esc(info)}</span></div>${p.catatan ? `<div class="hint" style="color:var(--red-d)">Catatan: ${esc(p.catatan)}</div>` : ''}<div class="hint">Riwayat: ${p.hist.map((h) => `${h.s} (h${h.day})`).join(' → ')}</div>`, acts.join(''));
+  if (p.status === 'Completed' && !p.lpj) acts.push(`<button class="btn green" data-act="pr-lpj" data-id="${p.id}">Susun LPJ</button>`);
+  if (p.lpj && p.lapor === undefined) acts.push(`<button class="btn green" data-act="pr-lapor" data-id="${p.id}">Lapor ke kecamatan (insentif)</button>`);
+  if ((p.run || p.status === 'Completed') && !p.lpj) acts.push(`<button class="btn navy" data-act="sv-open" data-id="${p.id}" data-kind="laporan">Minta laporan tertulis</button>`);
+  const info = p.run ? `Sedang dilaksanakan. Selesai hari ke-${p.selesai}.` : p.status === 'Submitted' ? `Menunggu evaluasi sekitar hari ke-${p.eta}.` : p.status === 'Funded' ? `Dana ${rp(p.dana)} tersedia di kas.` : p.insentifDone ? (p.insentif ? `Insentif kecamatan diterima: ${rp(p.insentif)}.` : 'Kecamatan tidak memberi insentif.') : p.lapor !== undefined ? 'LPJ dilaporkan; menunggu penilaian kecamatan.' : p.lpj ? `LPJ siap (kelengkapan ${Math.round(p.lpjSkor)}/100). Laporkan ke kecamatan untuk insentif.` : '';
+  const ver = ['Draft', 'Revision'].includes(p.status) ? verifSection(S, p) : '';
+  return sheet(p.nama, `<div class="card paper" style="position:relative"><div class="muted" style="color:var(--ink-s)">Pengusul: ${esc(T.pengusul)}<br>Penerima manfaat: ${esc(T.penerima)}</div><table class="paper-table" style="margin-top:12px">${rows}<tr><th>Total RAB</th><th>${rp(E.proposalTotal(p))}</th></tr></table>${stamp ? `<img src="${A(`ui/stamps/${stamp}.png`)}" style="position:absolute;right:10px;top:10px;width:240px;opacity:.9;transform:rotate(-8deg);animation:slam .5s">` : ''}</div><div style="display:flex;gap:14px;align-items:center">${propSt(p.status)}<span class="hint">${esc(info)}</span></div>${p.catatan ? `<div class="hint" style="color:var(--red-d)">Catatan: ${esc(p.catatan)}</div>` : ''}${ver}${p.run || p.status === 'Completed' ? `<div class="hint">Laporan tertulis: <b>${p.laporan.filter((l) => !l.batal).length}</b> (bahan LPJ). Makin lengkap, makin besar peluang insentif pribadi dari camat bila mutu baik dan harga bersih.</div>` : ''}<div class="hint">Riwayat: ${p.hist.map((h) => `${h.s} (h${h.day})`).join(' → ')}</div>`, acts.join(''));
+}
+function verifSection(S, p) {
+  const pj = NPC[E.PJ[p.tpl].k];
+  const sv = p.survei.filter((x) => !x.batal);
+  const rows = p.rab.map((r, i) => {
+    const cells = [`<td>${esc(r[0])}<br><small>${rp(r[3])}</small></td>`, `<td>${p.known[i] ? `<b class="neg">${rp(p.known[i])}</b>` : '<span class="muted">?</span>'}</td>`, `<td style="font-size:22px">${sv.map((x) => `${NPC[x.who].nama.split(' ').pop()}: ${x.vals[i] ? rp(x.vals[i]) : '-'}`).join('<br>') || '<span class="muted">-</span>'}</td>`];
+    return `<tr>${cells.join('')}</tr>`;
+  }).join('');
+  const whos = [...new Set(sv.map((x) => x.who))];
+  return `<div class="card"><h2>${ic('ic_magnify_doc', 's')} Verifikasi sebelum diajukan<span class="r">Waktu: ${S.ap}</span></h2>
+  <div class="hint">Anda verifikator pertama; camat memeriksa setelahnya. Penanggung jawab: <b>${pj.nama}</b>. Tanyakan penggunaan uang dan bandingkan harga di lapangan.</div>
+  <div class="chips"><button class="btn sm navy" data-act="ask" data-id="${p.id}" data-q="uang">Ke mana uangnya?</button><button class="btn sm navy" data-act="ask" data-id="${p.id}" data-q="harga">Bandingkan harga</button><button class="btn sm navy" data-act="ask" data-id="${p.id}" data-q="nota">Minta nota</button></div>
+  ${p.tanya.length ? `<div style="margin-top:14px">${p.tanya.slice(-4).map((t) => `<div class="row"><div class="grow"><b>${{ uang: 'Penggunaan uang', harga: 'Perbandingan harga', nota: 'Nota' }[t.q]}</b><small style="font-size:25px;color:var(--navy)">${esc(t.a)}</small></div></div>`).join('')}</div>` : ''}
+  <table class="paper-table" style="margin-top:12px;color:var(--navy)"><tr><th>Item (diajukan)</th><th style="text-align:left">Info PJ</th><th style="text-align:left">Survei</th></tr>${rows}</table>
+  <div class="chips"><button class="btn sm" data-act="sv-open" data-id="${p.id}" data-kind="harga">Survei harga lapangan</button>${Object.keys(p.known).length ? `<button class="btn sm green" data-act="kor" data-id="${p.id}" data-m="tanya">Koreksi: info PJ</button>` : ''}${whos.map((w) => `<button class="btn sm green" data-act="kor" data-id="${p.id}" data-m="${w}">Koreksi: ${NPC[w].nama.split(' ').pop()}</button>`).join('')}${whos.length > 1 ? `<button class="btn sm green" data-act="kor" data-id="${p.id}" data-m="min">Harga terendah</button>` : ''}</div>
+  <div class="hint" style="margin-top:8px">Bandingkan hasil dua petugas di Desa → Kegiatan. Survei yang sudah dibatalkan tidak dipakai.</div></div>`;
+}
+export function modalSvPick(S, id, kind, kros) {
+  const p = S.proposals.find((x) => x.id === id);
+  return sheet(kind === 'harga' ? 'Survei harga lapangan' : kind === 'laporan' ? 'Minta laporan tertulis' : 'Periksa hasil pekerjaan', `<div class="hint">${esc(p?.nama || '')}. Pilih petugas. Tangan kanan Anda: <b>${NPC[S.tangan].nama}</b>.</div>
+  ${kind === 'laporan' ? '' : `<button class="opt ${kros ? 'on' : ''}" data-act="kros-toggle"><b>${kros ? '✔ ' : ''}Kroscek rahasia</b><span>Tangan kanan mengerjakan hal yang sama; hasil keduanya dibandingkan.</span></button>`}
+  ${['nisa', 'ratna', 'hendra'].map((k) => `<button class="opt ${S.staff[k].tugas ? '' : ''}" data-act="sv-go" data-w="${k}" data-id="${id}" data-kind="${kind}"><b>${NPC[k].nama}</b><span>${S.staff[k].tugas ? 'Sedang ada tugas' : `Beban ${Math.round(S.staff[k].beban)}% • 2 hari`}</span></button>`).join('')}`);
 }
 export function modalTxn(S, id) {
   const t = S.desa.txns.find((x) => x.id === id); if (!t) return '';
