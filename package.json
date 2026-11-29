@@ -1,0 +1,23 @@
+{
+  "name": "kursi-panas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "KURSI PANAS - simulasi kepemimpinan desa (visual novel, manajemen, satire sosial). Android via Capacitor.",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "serve": "node scripts/serve.mjs",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
+  },
+  "engines": { "node": ">=22" }
+}

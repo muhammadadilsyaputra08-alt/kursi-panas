@@ -1,0 +1,9 @@
+{
+  "appId": "id.kursipanas.game",
+  "appName": "Kursi Panas",
+  "webDir": "www",
+  "backgroundColor": "#1D1F3C",
+  "android": {
+    "allowMixedContent": false
+  }
+}
